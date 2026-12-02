@@ -43,6 +43,7 @@ const panel = (reportes: ReportePublico[], extra: Partial<Parameters<typeof Pane
 
 beforeEach(() => {
   useEstado.setState({ hojaAbierta: false, pendientes: 0, aviso: null, conexion: 'conectando' });
+  localStorage.removeItem('alerta-lp:panel-plegado');
   // jsdom no implementa <dialog>.
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
     this.setAttribute('open', '');
@@ -129,6 +130,49 @@ describe('Cerca de ti (HU-02)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reportar' }));
 
     expect(useEstado.getState().hojaAbierta).toBe(true);
+  });
+
+  it('HU-02: el asa pliega la lista para ver el mapa y la vuelve a desplegar', () => {
+    const { container } = panel([reporte('a', 200), reporte('b', 400)], { origen: 'mapa' });
+    const seccion = container.querySelector('section')!;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Bajar la lista para ver el mapa' }));
+    expect(seccion.classList.contains('panel--plegado')).toBe(true);
+    expect(screen.getByRole('heading').textContent).toBe('En esta zona · 2 incidentes');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Subir la lista' }));
+    expect(seccion.classList.contains('panel--plegado')).toBe(false);
+  });
+
+  it('HU-02: deslizar el asa hacia abajo pliega la lista y hacia arriba la despliega', () => {
+    const { container } = panel([reporte('a', 200)]);
+    const seccion = container.querySelector('section')!;
+    const asa = screen.getByRole('button', { name: /lista/ });
+
+    fireEvent.pointerDown(asa, { clientY: 100 });
+    fireEvent.pointerUp(asa, { clientY: 180 });
+    fireEvent.click(asa);
+    expect(seccion.classList.contains('panel--plegado')).toBe(true);
+    expect(asa.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.pointerDown(asa, { clientY: 180 });
+    fireEvent.pointerUp(asa, { clientY: 100 });
+    fireEvent.click(asa);
+    expect(seccion.classList.contains('panel--plegado')).toBe(false);
+  });
+
+  it('HU-02: recuerda entre visitas si la lista quedó plegada', () => {
+    const primera = panel([reporte('a', 200)]);
+    fireEvent.click(screen.getByRole('button', { name: 'Bajar la lista para ver el mapa' }));
+    primera.unmount();
+
+    const segunda = panel([reporte('a', 200)]);
+    expect(segunda.container.querySelector('section')!.classList).toContain('panel--plegado');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Subir la lista' }));
+    segunda.unmount();
+    panel([reporte('a', 200)]);
+    expect(screen.getByRole('button', { name: 'Bajar la lista para ver el mapa' })).toBeTruthy();
   });
 
   it('no tiene infracciones de accesibilidad', async () => {
