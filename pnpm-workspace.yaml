@@ -9,6 +9,8 @@ allowBuilds:
   cpu-features: false
   protobufjs: false
   ssh2: false
+  # Telemetría de swagger-ui-dist: no se ejecuta.
+  '@scarf/scarf': false
 
 # Parches de seguridad en dependencias de desarrollo (Fase 11, RNF-13; ver docs/seguridad/owasp-top-10.md).
 # Las usa Lighthouse CI (@lhci/cli), que solo corre en la CI y nunca llega a producción.
