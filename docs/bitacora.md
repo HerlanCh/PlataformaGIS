@@ -899,3 +899,14 @@ reales durante semanas, y ninguno se registra antes de medirlo.
 ### Pendiente
 - Aprobar el despliegue de producción de la versión que salga de este PR y comprobar `/health/base` y la prueba de humo.
 - Confirmar en el panel de Render que `FEATURE_EVALUATION` quedó en ambos servicios y que el uso del mes volvió a cero.
+
+## [2026-12-02] — Mejora de interfaz: panel «Cerca de ti» plegable en el teléfono
+
+### Qué se hizo
+- En el teléfono el panel ocupaba hasta el 46 % del alto y no se podía bajar, así que el mapa quedaba chico. Ahora
+  tiene un asa arriba: un toque o deslizar hacia abajo pliega la lista y deja a la vista solo el título (con la
+  cantidad de incidentes), «Usar mi ubicación» y «Reportar»; otro toque o deslizar hacia arriba la despliega.
+- La elección se recuerda entre visitas (`localStorage`, clave `alerta-lp:panel-plegado`).
+- El mapa recalcula su tamaño con un `ResizeObserver` cuando cambia de alto sin que cambie la ventana; antes quedaba
+  una franja gris sin teselas.
+- En escritorio (≥ 960 px) no cambia nada: el panel sigue como columna lateral y el asa no se muestra.

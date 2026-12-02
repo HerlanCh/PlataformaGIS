@@ -366,7 +366,55 @@ button {
   align-items: center;
   justify-content: space-between;
   gap: var(--e-3);
-  padding: var(--e-4) var(--e-4) var(--e-2);
+  padding: var(--e-1) var(--e-4) var(--e-2);
+}
+
+/* El asa: en el teléfono, un toque o deslizar hacia abajo pliega la lista para ver el mapa. */
+.panel__asa {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 32px;
+  padding: var(--e-2) 0 0;
+  border: 0;
+  background: none;
+  touch-action: none;
+}
+
+.panel__agarradera {
+  width: 44px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--linea-plateada);
+  transition: background-color var(--rapido) var(--salida);
+}
+
+.panel__asa:hover .panel__agarradera,
+.panel__asa:active .panel__agarradera {
+  background: var(--tinta-2);
+}
+
+.panel__plegable {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+@media (max-width: 959.98px) {
+  .panel--plegado .panel__plegable {
+    display: none;
+  }
+}
+
+@media (min-width: 960px) {
+  .panel__asa {
+    display: none;
+  }
+
+  .panel__cabecera {
+    padding-top: var(--e-4);
+  }
 }
 
 .panel__titulo {

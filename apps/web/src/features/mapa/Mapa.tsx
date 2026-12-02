@@ -205,10 +205,17 @@ export function Mapa({ reportes, calor, zonas, evaluacion, children }: PropsMapa
     }).addTo(mapa);
 
     const dejarDeSeguir = encuadrar(mapa, evaluacionRef.current);
+    // El mapa cambia de alto sin que cambie la ventana (al plegar el panel «Cerca de ti»).
+    const observador =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => mapa.invalidateSize());
+    observador?.observe(contenedor.current);
 
     mapaRef.current = mapa;
     grupoRef.current = grupo;
     return () => {
+      observador?.disconnect();
       dejarDeSeguir();
       mapa.remove();
       mapaRef.current = null;

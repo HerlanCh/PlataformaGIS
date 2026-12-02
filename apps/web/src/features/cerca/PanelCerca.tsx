@@ -1,4 +1,5 @@
 import { CloudOff, LocateFixed, RotateCw } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { categoriaDe } from '../../domain/categorias.js';
 import { distanciaM, formatearDistancia } from '../../domain/geo.js';
 import type { Punto } from '../../domain/geo.js';
@@ -153,6 +154,67 @@ function Pendientes({ cantidad }: { readonly cantidad: number }) {
   );
 }
 
+/** Desplazamiento vertical (px) que cuenta como deslizar el asa y no como un toque. */
+const UMBRAL_DESLIZAR = 24;
+
+const CLAVE_PLEGADO = 'alerta-lp:panel-plegado';
+
+function leerPlegado(): boolean {
+  try {
+    return localStorage.getItem(CLAVE_PLEGADO) === 'si';
+  } catch {
+    return false;
+  }
+}
+
+function guardarPlegado(plegado: boolean): void {
+  try {
+    if (plegado) localStorage.setItem(CLAVE_PLEGADO, 'si');
+    else localStorage.removeItem(CLAVE_PLEGADO);
+  } catch {
+    // Sin almacenamiento, el panel se recuerda solo en esta visita.
+  }
+}
+
+/**
+ * El asa del panel en el teléfono: un toque pliega o despliega la lista, deslizar hacia abajo la
+ * pliega y hacia arriba la despliega. Así el mapa recupera la pantalla. La elección se recuerda
+ * entre visitas.
+ */
+function usarAsa() {
+  const [plegado, fijarEstado] = useState(leerPlegado);
+  const fijarPlegado = (valor: boolean) => {
+    guardarPlegado(valor);
+    fijarEstado(valor);
+  };
+  const inicio = useRef<number | null>(null);
+  const deslizo = useRef(false);
+
+  const eventos = {
+    onPointerDown: (e: React.PointerEvent) => {
+      inicio.current = e.clientY;
+      deslizo.current = false;
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      if (inicio.current === null) return;
+      const delta = e.clientY - inicio.current;
+      inicio.current = null;
+      if (Math.abs(delta) < UMBRAL_DESLIZAR) return;
+      deslizo.current = true;
+      fijarPlegado(delta > 0);
+    },
+    onClick: () => {
+      // El deslizamiento ya decidió: el clic que le sigue no debe deshacerlo.
+      if (deslizo.current) {
+        deslizo.current = false;
+        return;
+      }
+      fijarPlegado(!plegado);
+    },
+  };
+  return { plegado, eventos };
+}
+
 /**
  * «Cerca de ti» dibujado como el diagrama de una línea: cada fila es una estación sobre el tramo de
  * su color, con la distancia y la vigencia alineadas a la derecha. Sin GPS no promete cercanía:
@@ -174,12 +236,32 @@ export function PanelCerca({
   const filas = todas.slice(0, MAXIMO);
   const resto = todas.length - filas.length;
   const conGps = origen === 'gps';
+  const asa = usarAsa();
 
   return (
-    <section className="panel" aria-labelledby="titulo-cerca">
+    <section
+      className={asa.plegado ? 'panel panel--plegado' : 'panel'}
+      aria-labelledby="titulo-cerca"
+    >
+      <button
+        type="button"
+        className="panel__asa"
+        aria-expanded={!asa.plegado}
+        aria-controls="lista-cerca"
+        aria-label={asa.plegado ? 'Subir la lista' : 'Bajar la lista para ver el mapa'}
+        {...asa.eventos}
+      >
+        <span className="panel__agarradera" aria-hidden="true" />
+      </button>
       <div className="panel__cabecera">
         <h2 id="titulo-cerca" className="panel__titulo">
           {conGps ? 'Cerca de ti' : 'En esta zona'}
+          {asa.plegado && todas.length > 0 && (
+            <span className="panel__cuenta">
+              {' · '}
+              {todas.length} {todas.length === 1 ? 'incidente' : 'incidentes'}
+            </span>
+          )}
         </h2>
         {!conGps && (
           <button
@@ -192,16 +274,18 @@ export function PanelCerca({
         )}
       </div>
 
-      <OfertaDeInstalar />
-      <Ocultos cantidad={ocultos} />
-      <Diagrama
-        filas={filas}
-        resto={resto}
-        conGps={conGps}
-        cargando={cargando}
-        fallo={fallo}
-        reintentar={reintentar}
-      />
+      <div id="lista-cerca" className="panel__plegable">
+        <OfertaDeInstalar />
+        <Ocultos cantidad={ocultos} />
+        <Diagrama
+          filas={filas}
+          resto={resto}
+          conGps={conGps}
+          cargando={cargando}
+          fallo={fallo}
+          reintentar={reintentar}
+        />
+      </div>
 
       <div className="panel__accion">
         <Pendientes cantidad={pendientes} />
