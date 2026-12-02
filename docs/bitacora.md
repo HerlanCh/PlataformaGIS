@@ -879,3 +879,23 @@ reales durante semanas, y ninguno se registra antes de medirlo.
 - Activar `FEATURE_EVALUATION` y `FEATURE_METRICS` en producción para el ensayo general (tras el regreso de Render el
   1 de diciembre) y probar ahí los instrumentos (criterio de salida).
 - Elegir las zonas y al segundo evaluador antes del ensayo general.
+
+## [2026-12-02] — Fase 13: modo de evaluación activo para el ensayo general
+
+### Qué se hizo
+- Render volvió el 1 de diciembre, pero ninguna API tenía la corrección del consumo: staging seguía en un commit del
+  24 de octubre (Render no redespliega al reanudar) y producción en la v2.17.0.
+- `FEATURE_EVALUATION=true` en los dos servicios de `render.yaml` y en el paso de migraciones de `produccion.yml` (la
+  prueba `tools/despliegue/produccion.test.ts` exige que coincidan). `FEATURE_METRICS` ya estaba activo. Al fusionar,
+  staging se redespliega con el código actual.
+- Se canceló el despliegue de producción de la v2.17.1 que seguía esperando aprobación desde el 22 de noviembre.
+
+### Decisiones
+- **Horas de Render:** diciembre tiene 744 h y el plan da 750 para las dos APIs. Con UptimeRobot despertando producción
+  las 24 h, staging no tendría horas y al pasarse se suspenden ambas. Se propone mantener despierta producción solo de
+  6:00 a 23:00 (hora de Bolivia) con cron-job.org durante el ensayo y el piloto (~560 h con staging); queda a decisión
+  del autor.
+
+### Pendiente
+- Aprobar el despliegue de producción de la versión que salga de este PR y comprobar `/health/base` y la prueba de humo.
+- Confirmar en el panel de Render que `FEATURE_EVALUATION` quedó en ambos servicios y que el uso del mes volvió a cero.

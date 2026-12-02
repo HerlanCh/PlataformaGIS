@@ -40,6 +40,9 @@ services:
       # Métricas del piloto (Fase 13): solo cuentan desde que se activa.
       - key: FEATURE_METRICS
         value: 'true'
+      # Modo de evaluación del piloto (ADR-007): registra los envíos desde que se activa.
+      - key: FEATURE_EVALUATION
+        value: 'true'
       # Usuario de la prueba de humo (docs/runbook.md): su id lo da el workflow Administracion.
       - key: HUMO_ID_USUARIO
         sync: false
@@ -95,6 +98,9 @@ services:
         value: 'true'
       # Métricas del piloto (Fase 13): solo cuentan desde que se activa.
       - key: FEATURE_METRICS
+        value: 'true'
+      # Modo de evaluación del piloto (ADR-007): registra los envíos desde que se activa.
+      - key: FEATURE_EVALUATION
         value: 'true'
       # Usuario de la prueba de humo (docs/runbook.md): su id lo da el workflow Administracion.
       - key: HUMO_ID_USUARIO
