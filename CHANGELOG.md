@@ -1,3 +1,15 @@
+# [2.23.0](https://github.com/HerlanCh/PlataformaGIS/compare/v2.22.0...v2.23.0) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** parchear cross-spawn, engine.io y ws (RNF-13) ([17ec5b2](https://github.com/HerlanCh/PlataformaGIS/commit/17ec5b2719780a5d142c0a6d79be153d859ff297))
+
+
+### Features
+
+* **evaluation:** activar el modo de evaluación en staging y producción ([f0c0831](https://github.com/HerlanCh/PlataformaGIS/commit/f0c0831dc7ba5ee356449d26a1b58eba2f1b7752))
+
 # [2.22.0](https://github.com/HerlanCh/PlataformaGIS/compare/v2.21.0...v2.22.0) (2026-11-26)
 
 
