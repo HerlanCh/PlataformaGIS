@@ -1,3 +1,10 @@
+# [2.24.0](https://github.com/HerlanCh/PlataformaGIS/compare/v2.23.0...v2.24.0) (2026-12-02)
+
+
+### Features
+
+* **web:** panel «Cerca de ti» plegable en el teléfono ([9f5862b](https://github.com/HerlanCh/PlataformaGIS/commit/9f5862baf60f4497bf3432b4d714eb650853fd75))
+
 # [2.23.0](https://github.com/HerlanCh/PlataformaGIS/compare/v2.22.0...v2.23.0) (2026-12-02)
 
 
