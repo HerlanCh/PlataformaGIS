@@ -910,3 +910,17 @@ reales durante semanas, y ninguno se registra antes de medirlo.
 - El mapa recalcula su tamaño con un `ResizeObserver` cuando cambia de alto sin que cambie la ventana; antes quedaba
   una franja gris sin teselas.
 - En escritorio (≥ 960 px) no cambia nada: el panel sigue como columna lateral y el asa no se muestra.
+
+## [2026-12-02] — Mantenimiento correctivo: ZAP baseline falla por DOMPurify en Swagger UI
+
+### Qué se hizo
+- ZAP baseline fallaba con un hallazgo alto, «Vulnerable JS Library»: el `swagger-ui-bundle.js` que la API sirve en
+  `/docs` llevaba DOMPurify 3.4.0, y retire.js marca como altas o críticas todas las versiones anteriores a la 3.4.17.
+  Las fallas del 22 al 26 de noviembre eran otra cosa: con Render suspendido, staging no respondía y se agotaba la espera.
+- La copia de Swagger UI que trae `@fastify/swagger-ui` se actualiza tarde (su versión 6.1.5 trae la 3.4.16). Ahora la
+  API sirve la interfaz desde `swagger-ui-dist` 5.36.0 (DOMPurify 3.4.17) con la opción `baseDir` del plugin. La carpeta
+  se resuelve con `import.meta.resolve` y no con `createRequire`, que choca con el que declara el banner de tsup.
+- `@scarf/scarf`, la telemetría que instala `swagger-ui-dist`, queda bloqueada en `allowBuilds`.
+- Prueba primero: `openapi.test.ts` exige DOMPurify 3.4.17 o superior (falló con la 3.4.0) y que `/docs` cargue todos sus
+  recursos con el iniciador del plugin.
+- Se registró el defecto en `docs/seguridad/owasp-top-10.md`.
