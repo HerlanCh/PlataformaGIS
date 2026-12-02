@@ -1,3 +1,10 @@
+## [2.24.1](https://github.com/HerlanCh/PlataformaGIS/compare/v2.24.0...v2.24.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **api:** servir Swagger UI con un DOMPurify sin vulnerabilidades (RNF-13) ([6f84490](https://github.com/HerlanCh/PlataformaGIS/commit/6f8449021e8131d5ac2ce601399ca3d45e1ac7be))
+
 # [2.24.0](https://github.com/HerlanCh/PlataformaGIS/compare/v2.23.0...v2.24.0) (2026-12-02)
 
 
