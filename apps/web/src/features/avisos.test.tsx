@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -16,7 +16,11 @@ import {
   formaDeInstalar,
   reiniciarInstalacion,
 } from './instalar/instalacion.js';
-import { OfertaDeInstalar } from './instalar/OfertaDeInstalar.js';
+import {
+  contarVisita,
+  OfertaDeInstalar,
+  PAUSA_ENTRE_VISITAS_MS,
+} from './instalar/OfertaDeInstalar.js';
 
 const API = 'http://api.test';
 const ENDPOINT = 'https://push.example.org/abc';
@@ -302,6 +306,7 @@ describe('instalar la app', () => {
 
   it('la oferta del panel lleva a la ayuda y se puede descartar para siempre', () => {
     agenteDeUsuario('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)');
+    useEstado.setState({ yaReporto: true });
     const { unmount } = render(<OfertaDeInstalar />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Cómo instalar' }));
@@ -313,5 +318,39 @@ describe('instalar la app', () => {
     render(<OfertaDeInstalar />);
     expect(screen.queryByText(/Instala la app/)).toBeNull();
     localStorage.removeItem('alerta-lp:oferta-instalar');
+    useEstado.setState({ yaReporto: false });
+  });
+
+  it('HU-01: la oferta espera a que la persona reporte algo o vuelva otro día', () => {
+    agenteDeUsuario('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)');
+    localStorage.removeItem('alerta-lp:visitas');
+    useEstado.setState({ yaReporto: false });
+    const primera = render(<OfertaDeInstalar />);
+    expect(screen.queryByText(/Instala la app/)).toBeNull();
+
+    // Un reporte aceptado la habilita en esta misma visita, y se recuerda.
+    act(() => useEstado.getState().marcarReporto());
+    expect(screen.getByText(/Instala la app/)).toBeTruthy();
+    expect(localStorage.getItem('alerta-lp:reporto')).toBe('si');
+    primera.unmount();
+    localStorage.removeItem('alerta-lp:reporto');
+    useEstado.setState({ yaReporto: false });
+
+    // Sin reportar, aparece al volver tras la pausa entre visitas.
+    const haceUnDia = Date.now() - 86_400_000;
+    localStorage.setItem('alerta-lp:visitas', JSON.stringify({ cantidad: 1, ultimaMs: haceUnDia }));
+    render(<OfertaDeInstalar />);
+    expect(screen.getByText(/Instala la app/)).toBeTruthy();
+    localStorage.removeItem('alerta-lp:visitas');
+  });
+
+  it('cuenta una visita nueva solo tras la pausa entre visitas', () => {
+    expect(contarVisita(null, 1000)).toEqual({ cantidad: 1, ultimaMs: 1000 });
+    const primera = { cantidad: 1, ultimaMs: 0 };
+    expect(contarVisita(primera, PAUSA_ENTRE_VISITAS_MS - 1).cantidad).toBe(1);
+    expect(contarVisita(primera, PAUSA_ENTRE_VISITAS_MS)).toEqual({
+      cantidad: 2,
+      ultimaMs: PAUSA_ENTRE_VISITAS_MS,
+    });
   });
 });

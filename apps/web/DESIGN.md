@@ -265,7 +265,7 @@ Sobre el mapa, las herramientas van arriba a la izquierda (riel «Ahora / Histor
 
 El ritmo es de 4 px (4, 8, 12, 16, 24); el margen lateral del contenido es 16 px. Todo objetivo táctil mide al menos 48 px (los botones chicos de texto, los redondos chicos y los segmentos, 40 px; los chips, 44 px); el botón «Reportar», los botones primarios, los de voto, los de texto al pie de una hoja y las filas del diagrama, 60 px; las filas de la hoja y de la lista de zonas, 64 px; las filas de la ficha, 48 px. Se respetan las zonas seguras (`env(safe-area-inset-*)`).
 
-El diagrama muestra como máximo cuatro estaciones y cierra con «y N incidentes más en el mapa», para que en un teléfono de 390 × 844 no se corte ninguna fila.
+El diagrama muestra como máximo cuatro estaciones y cierra con «y N incidentes más en el mapa», para que en un teléfono de 390 × 844 no se corte ninguna fila. En escritorio, donde el panel ocupa todo el alto, muestra hasta ocho, y bajo el título queda a la vista el selector segmentado «Reportados en» (los tipos ya están a la vista en la leyenda), sin abrir la hoja de filtros.
 
 ## Elevation & Depth
 
@@ -321,13 +321,15 @@ Bajo la fila de la cabecera, un chip por categoría con su estación de 24 px co
 
 ### Estado de conexión
 
-Pastilla de 32 px con borde de tinta y un punto de 10 px: verde «En vivo», plateado «Conectando…»; «Sin conexión» pasa texto y borde a tinta secundaria. El punto es plano, sin halo ni pulso.
+Pastilla de 32 px con borde de tinta y un punto de 10 px: verde «En vivo», plateado «Conectando…»; «Sin conexión» pasa texto y borde a tinta secundaria. El punto es plano, sin halo ni pulso. Un corte del tiempo real se muestra como «Conectando…» durante 90 s mientras se reintenta; solo después, o al instante si el navegador avisa que se perdió la red, pasa a «Sin conexión».
 
 ### Estación (componente firma)
 
 SVG de tres círculos concéntricos: anillo exterior de tinta, anillo del color de la línea y centro. Centro blanco = activo (sin confirmar); centro del color de la línea = confirmado.
 
 Desde 24 px, la estación de un reporte lleva al centro el pictograma de su categoría, al 42 % de su lado, y el anillo de color se adelgaza a 3 px para dejarle lugar. Sobre el centro blanco el pictograma va en tinta; sobre el color, en blanco (roja, morada, café) o en tinta (amarilla, naranja), siempre con contraste de 3:1 o más. La estación de «Reportar» y las de 18-20 px de las zonas van lisas.
+
+En el mapa, un reporte en el último cuarto de su vigencia se dibuja al 60 % de opacidad (no en la evaluación, cuyas instantáneas son de otro instante), y uno recién creado que llega en vivo entra una sola vez, escalando de 0,4 a 1 en 260 ms; nunca late ni lleva halo.
 
 Tamaños: 18 px en la lista de zonas, 20 px en el editor de zonas, 24 px en la leyenda, 26 px en el diagrama, en la ficha, en la tarjeta «¿Sigue ahí?» y en «Reportar», 30 px en la hoja y en los filtros, y 32 px en el mapa, centrada en un área táctil invisible de 44 px.
 
@@ -341,7 +343,7 @@ Debajo de la leyenda, cinco tramos iguales de 6 px con los colores de las catego
 
 ### Diagrama de línea
 
-Cada fila es un botón que abre el detalle de su estación: una rejilla de 30 px (tramo) + texto + datos a la derecha. El tramo es una franja vertical de 6 px del color de la línea que corre de borde a borde de la fila, con la estación centrada; los tramos de filas contiguas se tocan y forman la línea. La divisoria de 1 px empieza después del tramo, sin cortarlo, y la última fila no la lleva; al pasar el puntero, la fila se tiñe de superficie también solo después del tramo. Izquierda: categoría (700) y estado (Secondary). Derecha: distancia (700) y «hasta HH:MM» (Secondary). Carga con tres filas esqueleto con brillo lineal. Cuando hay filtros, un aviso en Secondary bajo el título del panel dice cuántos incidentes quedan ocultos y ofrece quitarlos.
+Cada fila es un botón que abre el detalle de su estación: una rejilla de 30 px (tramo) + texto + datos a la derecha. El tramo es una franja vertical de 6 px del color de la línea que corre de borde a borde de la fila, con la estación centrada; los tramos de filas contiguas se tocan y forman la línea. La divisoria de 1 px empieza después del tramo, sin cortarlo, y la última fila no la lleva; al pasar el puntero, la fila se tiñe de superficie también solo después del tramo. Izquierda: categoría (700) y estado (Secondary). Derecha: distancia (700) y «hasta HH:MM» (Secondary). Carga con tres filas esqueleto con brillo lineal; el mensaje de zona tranquila o de error ocupa lo mismo que ellas (cede en un teléfono bajo), para que el panel no cambie de alto al terminar la carga. Cuando hay filtros, un aviso en Secondary bajo el título del panel dice cuántos incidentes quedan ocultos y ofrece quitarlos.
 
 ### Hojas
 
@@ -375,7 +377,7 @@ La hoja «Mis zonas» lista cada zona en filas de 64 px con divisoria de 1 px: n
 
 Arriba de «Mis zonas», un bloque separado por una divisoria de 1 px con el estado de los avisos push. Si están inactivos, un botón de texto a todo el ancho (48 px) «Activar avisos en este dispositivo» con campana. Si están activos, la frase en 700 con campana y «Desactivar» chico. Si están bloqueados, no hay soporte o es un iPhone sin instalar, la explicación en Secondary con la campana tachada y, en iPhone, «Cómo instalar».
 
-La hoja «Instalar Alerta LP» tiene dos versiones. En Android y escritorio, el botón primario «Instalar app». En iPhone, tres pasos en filas de 64 px con borde `borde`: el pictograma en un cuadro de `superficie` de 48 px y esquina de 14 px, nunca en un anillo (el anillo es del reporte), «Paso N.» en 800 y el texto. Bajo el título del panel, la oferta «Instala la app.» ocupa una línea con «Cómo instalar» y un redondo chico para descartarla para siempre.
+La hoja «Instalar Alerta LP» tiene dos versiones. En Android y escritorio, el botón primario «Instalar app». En iPhone, tres pasos en filas de 64 px con borde `borde`: el pictograma en un cuadro de `superficie` de 48 px y esquina de 14 px, nunca en un anillo (el anillo es del reporte), «Paso N.» en 800 y el texto. Bajo el título del panel, la oferta «Instala la app.» ocupa una línea con «Cómo instalar» y un redondo chico para descartarla para siempre. No aparece en la primera visita: espera al primer reporte aceptado o a una visita posterior (tras 30 min sin abrir la app).
 
 El aviso del sistema dice «<Categoría> en tu zona» y «<Nombre de la categoría>. Toca para verlo en el mapa.», con el icono de 192 px. Los iconos PNG salen de `icon.svg`; el maskable y el de Apple llevan el dibujo al 80 % sobre tinta a sangre.
 

@@ -6,7 +6,9 @@ import { useEstado } from '../../estado.js';
 import type { ReportePublico } from '../../domain/reportes.js';
 import type { Zona } from '../../services/zonas.js';
 import { Mapa } from './Mapa.js';
-import type { Calor } from './Mapa.js';
+import type { Calor, ModoDeEvaluacion } from './Mapa.js';
+import { sincronizar } from './marcadores.js';
+import type { Contexto, Dibujado } from './marcadores.js';
 
 // `leaflet.heat` dibuja en un canvas que jsdom no tiene: se reemplaza por una capa vacía.
 const calorFalso = vi.hoisted(() => ({
@@ -117,21 +119,31 @@ const reporte = (id: string, cambios: Partial<ReportePublico> = {}): ReportePubl
   codigoCategoria: 'jauria',
   estado: 'ACTIVO',
   publicLocation: CENTRO_LA_PAZ,
-  creadoEn: '2026-10-18T12:00:00.000Z',
-  caducaEn: '2026-10-18T14:00:00.000Z',
+  // Creado hace 10 minutos y vigente 2 horas: ni recién llegado ni por caducar.
+  creadoEn: new Date(Date.now() - 10 * 60_000).toISOString(),
+  caducaEn: new Date(Date.now() + 110 * 60_000).toISOString(),
   fuenteOficial: null,
   ...cambios,
 });
 
 /** El grupo de marcadores que arma el mapa, con las opciones con que se creó. */
-function montarConGrupo(reportes: ReportePublico[]) {
+function montarConGrupo(reportes: ReportePublico[], evaluacion?: ModoDeEvaluacion) {
   const crear = vi.spyOn(L, 'markerClusterGroup');
-  render(<Mapa reportes={reportes} calor={SIN_CALOR} zonas={[]} />);
+  render(
+    <Mapa
+      reportes={reportes}
+      calor={SIN_CALOR}
+      zonas={[]}
+      {...(evaluacion ? { evaluacion } : {})}
+    />,
+  );
   const opciones = crear.mock.calls[0]![0]!;
   const grupo = crear.mock.results[0]!.value as L.MarkerClusterGroup;
   crear.mockRestore();
   return { opciones, marcadores: grupo.getLayers() as L.Marker[] };
 }
+
+const claseDe = (marcador: L.Marker) => (marcador.options.icon as L.DivIcon).options.className;
 
 describe('marcadores del mapa', () => {
   it('HU-02: cada reporte es una estación con el pictograma de su tipo y un área táctil de 44 px', () => {
@@ -179,5 +191,99 @@ describe('marcadores del mapa', () => {
     const { opciones } = montarConGrupo([]);
 
     expect(opciones.disableClusteringAtZoom).toBe(17);
+  });
+
+  it('HU-02: el reporte en el último cuarto de su vigencia se atenúa, salvo en la evaluación', () => {
+    const viejo = reporte('a', {
+      creadoEn: new Date(Date.now() - 100 * 60_000).toISOString(),
+      caducaEn: new Date(Date.now() + 20 * 60_000).toISOString(),
+    });
+    expect(claseDe(montarConGrupo([viejo]).marcadores[0]!)).toBe('marcador marcador--por-caducar');
+
+    // Las instantáneas de la evaluación son de otro instante: su vigencia no se mide con el reloj.
+    const evaluacion: ModoDeEvaluacion = { caja: AREA, alTocar: vi.fn() };
+    expect(claseDe(montarConGrupo([viejo], evaluacion).marcadores[0]!)).toBe('marcador');
+  });
+});
+
+const AREA = {
+  latitudMin: -16.52,
+  latitudMax: -16.48,
+  longitudMin: -68.16,
+  longitudMax: -68.12,
+};
+
+describe('sincronización de los marcadores (HU-02)', () => {
+  // Un grupo que pone cada marcador suelto en un mapa real, para que tenga su elemento.
+  function grupoEnMapa() {
+    const div = document.createElement('div');
+    document.body.append(div);
+    const mapa = L.map(div, { center: [-16.5, -68.13], zoom: 15 });
+    const capas = new Set<L.Marker>();
+    const grupo = {
+      addLayers: (ms: L.Marker[]) => ms.forEach((m) => capas.add(m.addTo(mapa))),
+      removeLayers: (ms: L.Marker[]) => ms.forEach((m) => capas.delete(m.remove())),
+    } as unknown as L.MarkerClusterGroup;
+    return { grupo, capas, cerrar: () => mapa.remove() };
+  }
+
+  const contexto = (cambios: Partial<Contexto> = {}): Contexto => ({
+    presentar: () => ({ marcado: false, porCaducar: false }),
+    etiquetar: (r) => `${r.codigoCategoria} ${r.estado}`,
+    tocar: vi.fn(),
+    animar: false,
+    ahoraMs: Date.now(),
+    ...cambios,
+  });
+
+  it('conserva los marcadores que siguen, quita los que se van y refresca los que cambian', () => {
+    const { grupo, capas, cerrar } = grupoEnMapa();
+    const dibujados = new Map<string, Dibujado>();
+    const [a, b, c] = [reporte('a'), reporte('b'), reporte('c')];
+    sincronizar(grupo, dibujados, [a, b, c], contexto());
+    const [ma, mb] = [dibujados.get('a')!.marcador, dibujados.get('b')!.marcador];
+
+    const bConfirmado = { ...b, estado: 'CONFIRMADO' as const };
+    const cMovido = { ...c, publicLocation: { latitud: -16.49, longitud: -68.14 } };
+    sincronizar(grupo, dibujados, [a, bConfirmado, cMovido, reporte('d')], contexto());
+
+    expect(dibujados.get('a')!.marcador).toBe(ma);
+    expect(dibujados.get('b')!.marcador).toBe(mb);
+    expect(mb.options.title).toBe('jauria CONFIRMADO');
+    expect(mb.getElement()!.getAttribute('title')).toBe('jauria CONFIRMADO');
+    // El que cambió de lugar se vuelve a crear en el lugar nuevo.
+    expect(dibujados.get('c')!.marcador.getLatLng().lat).toBe(-16.49);
+    expect(capas.size).toBe(4);
+
+    sincronizar(grupo, dibujados, [bConfirmado], contexto());
+    expect([...capas]).toEqual([mb]);
+    cerrar();
+  });
+
+  it('solo el reporte recién creado que llega en vivo entra animado, una vez', () => {
+    const { grupo, cerrar } = grupoEnMapa();
+    const dibujados = new Map<string, Dibujado>();
+    const recien = reporte('nuevo', { creadoEn: new Date().toISOString() });
+    sincronizar(grupo, dibujados, [reporte('a'), recien], contexto({ animar: true }));
+
+    const elemento = dibujados.get('nuevo')!.marcador.getElement() as HTMLElement;
+    expect(elemento.classList.contains('marcador--nuevo')).toBe(true);
+    expect(dibujados.get('a')!.marcador.getElement()!.classList.contains('marcador--nuevo')).toBe(
+      false,
+    );
+    elemento.dispatchEvent(new Event('animationend'));
+    expect(elemento.classList.contains('marcador--nuevo')).toBe(false);
+
+    // En la carga inicial nada entra animado.
+    sincronizar(
+      grupo,
+      dibujados,
+      [reporte('otro', { creadoEn: new Date().toISOString() })],
+      contexto(),
+    );
+    expect(
+      dibujados.get('otro')!.marcador.getElement()!.classList.contains('marcador--nuevo'),
+    ).toBe(false);
+    cerrar();
   });
 });

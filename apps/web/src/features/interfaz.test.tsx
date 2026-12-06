@@ -83,6 +83,33 @@ describe('Cerca de ti (HU-02)', () => {
     expect(screen.getByText('y 5 incidentes más en el mapa')).toBeTruthy();
   });
 
+  it('en escritorio muestra hasta ocho estaciones y deja a la vista desde hace cuánto', () => {
+    const oyentes = new Set<() => void>();
+    const pantalla = { ancho: 1280 };
+    vi.stubGlobal('matchMedia', (consulta: string) => ({
+      get matches() {
+        return consulta === '(min-width: 960px)' && pantalla.ancho >= 960;
+      },
+      addEventListener: (_: string, oyente: () => void) => oyentes.add(oyente),
+      removeEventListener: (_: string, oyente: () => void) => oyentes.delete(oyente),
+    }));
+    useEstado.getState().quitarFiltros();
+    panel(Array.from({ length: 11 }, (_, i) => reporte(`r${i}`, i * 100)));
+
+    expect(screen.getAllByRole('listitem')).toHaveLength(9);
+    expect(screen.getByText('y 3 incidentes más en el mapa')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: '3 horas' }));
+    expect(useEstado.getState().filtros.antiguedad).toBe('tres-horas');
+
+    // Al angostar la ventana vuelve a la lista del teléfono, sin el selector.
+    pantalla.ancho = 800;
+    act(() => oyentes.forEach((oyente) => oyente()));
+    expect(screen.getAllByRole('listitem')).toHaveLength(5);
+    expect(screen.queryByRole('radio', { name: '3 horas' })).toBeNull();
+    useEstado.getState().quitarFiltros();
+    vi.unstubAllGlobals();
+  });
+
   it('sin GPS no promete cercanía: mide desde el centro del mapa y ofrece usar la ubicación', () => {
     panel([reporte('a', 300)], { origen: 'mapa' });
 
