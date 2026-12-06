@@ -1,3 +1,15 @@
+# [2.26.0](https://github.com/HerlanCh/PlataformaGIS/compare/v2.25.0...v2.26.0) (2026-12-06)
+
+
+### Bug Fixes
+
+* **web:** el panel no cambia de alto al terminar la carga ([f4e6f72](https://github.com/HerlanCh/PlataformaGIS/commit/f4e6f72719c6e34ff29b29bbc2e54cd775a9440e))
+
+
+### Features
+
+* **web:** conexión tolerante, marcadores sin rearmar, vigencia visible y panel de escritorio ([f3b3a42](https://github.com/HerlanCh/PlataformaGIS/commit/f3b3a42d4cb9fe489bf5f98466f3b8dc2b7b10bc))
+
 # [2.25.0](https://github.com/HerlanCh/PlataformaGIS/compare/v2.24.1...v2.25.0) (2026-12-06)
 
 
