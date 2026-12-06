@@ -187,8 +187,8 @@ La densidad es la de un panel de señalización: pocas piezas, grandes, en una s
 **Key Characteristics:**
 
 - Blanco y tinta como base; el color de las líneas solo como tinta de línea o de estación, nunca como relleno de página.
-- La estación en anillo como signo único del reporte, en el mapa, en el diagrama, en las hojas, en los avisos y en el botón de reportar.
-- Franja multicolor de 6 px bajo la cabecera como leyenda de la red; una línea apagada por los filtros se ve rayada.
+- La estación en anillo como signo único del reporte, en el mapa, en el diagrama, en las hojas, en los avisos y en el botón de reportar; desde 24 px lleva al centro el pictograma de su categoría, para que el tipo no dependa del color.
+- Bajo la cabecera, la leyenda en chips que también filtra, y la franja multicolor de 6 px como firma de la red; una línea apagada por los filtros se ve rayada.
 - Mapa de OpenStreetMap en escala de grises; zonas, mira e historial en tinta sobre él.
 - Una sola familia (Atkinson Hyperlegible Next) en una escala fija de cinco pasos.
 
@@ -208,7 +208,7 @@ Una base acromática de panel de estación y una paleta de líneas de alto croma
 - **Línea Café** (linea-cafe): derrumbe, vía dañada o fuga.
 - **Línea Naranja** (linea-naranja): jauría de perros agresivos.
 
-La correspondencia categoría → línea vive en `src/domain/categorias.ts` y es la única fuente; la franja de la red, los marcadores, el diagrama, las hojas, los filtros y las zonas la leen de ahí.
+La correspondencia categoría → línea vive en `src/domain/categorias.ts` y es la única fuente; la franja de la red, la leyenda, los marcadores, el diagrama, las hojas, los filtros y las zonas la leen de ahí. El nombre de la línea es del diseño: los textos de la interfaz no dicen «Línea Amarilla», dicen la categoría.
 
 ### Tertiary (líneas de sistema)
 
@@ -246,7 +246,7 @@ La correspondencia categoría → línea vive en `src/domain/categorias.ts` y es
 - **Display** (800, 1.5rem, 1.1): nombre «Alerta LP» y título de las hojas (este, equilibrado en varias líneas).
 - **Title** (800, 1.25rem): título del panel y del editor, texto de los botones primarios, «¿Sigue ahí?» en el detalle y en la tarjeta automática.
 - **Body** (400/700, 1.0625rem, 1.4): texto base; en 700 para el nombre de la categoría, la distancia, los valores de la ficha y las etiquetas de sección de las hojas y del editor («Reportados en», «Líneas», «Radio», «Avisarme de»).
-- **Secondary** (400/700, 0.9375rem): estado, vigencia, detalle de línea, ayudas, contador y botón chico; en 700 para los segmentos del riel y los chips.
+- **Secondary** (400/700, 0.9375rem): estado, vigencia, detalle de la fila, ayudas, contador y botón chico; en 700 para los segmentos del riel y los chips.
 - **Label** (600, 0.8125rem, 0.04em): solo el lugar bajo el nombre («La Paz · El Alto»).
 
 Distancias, horas, cuentas y el radio de la zona usan cifras tabulares para alinearse a la derecha.
@@ -259,7 +259,7 @@ Distancias, horas, cuentas y el radio de la zona usan cifras tabulares para alin
 
 ## Layout
 
-En el teléfono la pantalla es una columna: cabecera con la franja de la red, el mapa ocupando el centro (mínimo 42dvh) y el panel abajo (máximo 46dvh) con su lista desplazable y el botón «Reportar» fijo al pie. Desde 960 px el cuerpo pasa a dos columnas: panel de 400 px a la izquierda, con borde derecho, y el mapa a la derecha. Al dibujar una zona, el panel se reemplaza por el editor (máximo 52dvh), con su cuerpo desplazable y las acciones al pie.
+En el teléfono la pantalla es una columna: cabecera con la leyenda y la franja de la red, el mapa ocupando el centro (mínimo 38dvh) y el panel abajo (máximo 46dvh, y más bajo si la pantalla no da) con su lista desplazable y el botón «Reportar» fijo al pie. La página nunca se desplaza: la leyenda se desliza de lado y la lista del panel, hacia abajo. Desde 960 px el cuerpo pasa a dos columnas: panel de 400 px a la izquierda, con borde derecho, y el mapa a la derecha. Al dibujar una zona, el panel se reemplaza por el editor (máximo 52dvh), con su cuerpo desplazable y las acciones al pie.
 
 Sobre el mapa, las herramientas van arriba a la izquierda (riel «Ahora / Historial» y botón de filtros); abajo a la izquierda, a la izquierda del botón de ubicarse, va o la tarjeta «¿Sigue ahí?» o la barra del historial, ambas de máximo 440 px. Cuando aparece la tarjeta, el mapa se desplaza para que la estación por la que se pregunta quede visible por encima de ella. La tarjeta no aparece en el historial ni mientras se dibuja una zona; las herramientas se ocultan mientras se dibuja.
 
@@ -289,7 +289,7 @@ Tres formas: el círculo (estaciones, transbordos, botones redondos, puntos de c
 
 Sobre el mapa, lo que no es un reporte se traza en tinta: la zona suscrita es un círculo de trazo discontinuo de 2 (6 6) con relleno de tinta al 4 %; la zona que se dibuja, trazo pleno de 3 con relleno al 8 %; la mira, una cruz de dos barras de 2,5 px en 30 px con un hueco central de 8 px y un halo blanco de 1 px.
 
-Los pictogramas son Lucide en SVG, a un solo grosor de trazo (2) en toda la app.
+Los pictogramas son Lucide en SVG, a un solo grosor de trazo (2) en toda la app. Dentro de una estación el pictograma de categoría se traza a 2,5 (en su caja de 24) para leerse a 11-13 px; sus trazos viven en `src/ui/iconos.tsx` como texto, porque los marcadores de Leaflet necesitan el SVG en texto, y una prueba los compara con los de `lucide-react`.
 
 ### Named Rules
 
@@ -313,7 +313,11 @@ Radios nativos dibujados como un riel: pastilla blanca con borde de tinta de 1,5
 
 ### Chips
 
-Pastillas de 44 px con estación confirmada de la línea y su nombre corto en Secondary 700, para elegir de qué líneas avisa una zona. Encendido: borde y texto de tinta. Apagado: borde y texto en tinta secundaria, estación al 30 % y pictograma de campana tachada. La estación siempre va en su forma confirmada.
+Pastillas de 44 px con estación confirmada de la línea y su nombre corto en Secondary 700. Encendido: borde y texto de tinta. Apagado: borde y texto en tinta secundaria, estación al 30 % y un pictograma tachado que lo dice sin depender del color. La estación siempre va en su forma confirmada. Se usan para elegir de qué líneas avisa una zona (campana tachada) y en la leyenda (ojo tachado).
+
+### Leyenda
+
+Bajo la fila de la cabecera, un chip por categoría con su estación de 24 px con pictograma, en una fila que se desliza de lado en el teléfono (el último chip queda cortado en el borde: así se nota que hay más). Es la leyenda y el filtro rápido: un toque oculta o muestra esa categoría en el mapa, igual que en la hoja de filtros, y la franja raya la línea oculta.
 
 ### Estado de conexión
 
@@ -321,15 +325,19 @@ Pastilla de 32 px con borde de tinta y un punto de 10 px: verde «En vivo», pla
 
 ### Estación (componente firma)
 
-SVG de tres círculos concéntricos: anillo exterior de tinta, anillo del color de la línea y centro. Centro blanco = activo (sin confirmar); centro del color de la línea = confirmado. Tamaños: 18 px en la lista de zonas, 22 px en la ficha, 26 px en el diagrama, en la tarjeta «¿Sigue ahí?» y en «Reportar», 28 px en el mapa, 30 px en la hoja y en los filtros.
+SVG de tres círculos concéntricos: anillo exterior de tinta, anillo del color de la línea y centro. Centro blanco = activo (sin confirmar); centro del color de la línea = confirmado.
+
+Desde 24 px, la estación de un reporte lleva al centro el pictograma de su categoría, al 42 % de su lado, y el anillo de color se adelgaza a 3 px para dejarle lugar. Sobre el centro blanco el pictograma va en tinta; sobre el color, en blanco (roja, morada, café) o en tinta (amarilla, naranja), siempre con contraste de 3:1 o más. La estación de «Reportar» y las de 18-20 px de las zonas van lisas.
+
+Tamaños: 18 px en la lista de zonas, 20 px en el editor de zonas, 24 px en la leyenda, 26 px en el diagrama, en la ficha, en la tarjeta «¿Sigue ahí?» y en «Reportar», 30 px en la hoja y en los filtros, y 32 px en el mapa, centrada en un área táctil invisible de 44 px.
 
 ### Transbordo
 
-Un grupo de reportes en el mapa es una estación de transbordo: círculo blanco de 38 px con anillo de tinta de 4 px y el total en 800, cifras tabulares.
+Un grupo de reportes en el mapa es una estación de transbordo: un círculo de tinta con centro blanco y, entre ambos, un tramo de 6 px de cada línea que reúne, proporcional a cuántos reportes tiene, en el orden de la red y separados por 1,5 px de blanco. El total va al centro en 800, con cifras tabulares. Mide 40 px hasta 9 reportes, 46 px hasta 99 y 52 px desde 100. El lector de pantalla dice el total y la composición («5 incidentes agrupados: Robo 3, Jauría 2»). Desde el zoom 17 (nivel de calle) los reportes ya no se agrupan.
 
 ### Franja de la red
 
-Debajo de la cabecera, cinco tramos iguales de 6 px con los colores de las categorías en orden; es la leyenda, y para lectores de pantalla nombra cada línea y su categoría. Una línea oculta por los filtros se dibuja rayada (franjas de 4 px de su color y 3 px de blanco a −45°) al 45 %, y el lector la anuncia como oculta.
+Debajo de la leyenda, cinco tramos iguales de 6 px con los colores de las categorías en orden; es la firma de la red, decorativa para el lector de pantalla (lo que dice ya lo dice la leyenda). Una línea oculta por los filtros se dibuja rayada (franjas de 4 px de su color y 3 px de blanco a −45°) al 45 %.
 
 ### Diagrama de línea
 
@@ -341,15 +349,15 @@ Diálogo modal desde abajo, máximo 520 px, esquinas superiores de 20 px, velo d
 
 ### Hoja de categorías
 
-Cada categoría es una fila-botón de 64 px: estación confirmada de 30 px, nombre (700) y «Línea X · se muestra N h» (Secondary), y el pictograma a la derecha. Borde de 1,5 px en `borde` que pasa a tinta al pasar el puntero; escala 0,98 al presionar. Un toque envía el reporte.
+Cada categoría es una fila-botón de 64 px: estación confirmada de 30 px con su pictograma, nombre (700) y «Se muestra N h» (Secondary). Borde de 1,5 px en `borde` que pasa a tinta al pasar el puntero; escala 0,98 al presionar. Un toque prepara el reporte, que se envía tras el plazo para deshacerlo (ver Avisos).
 
 ### Hoja de filtros
 
-El riel de antigüedad y, bajo «Líneas», las mismas filas de 64 px como interruptores: encendida, «se ve en el mapa» y un ojo; apagada, estación al 30 %, nombre y pictograma en tinta secundaria, «oculta» y ojo tachado. El pie lleva «Quitar filtros» (solo con filtros) y «Listo».
+El riel de antigüedad y, bajo «Tipos de incidente», las mismas filas de 64 px como interruptores: encendida, «Se ve en el mapa» y un ojo; apagada, estación al 30 %, nombre y ojo en tinta secundaria, «Oculto en el mapa» y ojo tachado. El pie lleva «Quitar filtros» (solo con filtros) y «Listo».
 
 ### Detalle del reporte
 
-Hoja con la categoría como título y «Línea X» como ayuda. La ficha es una lista de filas de 48 px separadas por 1 px de `borde`: la etiqueta en tinta secundaria a la izquierda y el valor en 700, cifras tabulares, a la derecha (estado con su estación de 22 px, distancia «de ti» o «del centro del mapa» si no hay GPS, hora del reporte y vigencia). Debajo, «¿Sigue ahí?» en Title con una ayuda Secondary y los dos botones de voto; si no se puede votar, una nota en superficie con esquina de 14 px.
+Hoja con la categoría como título. La ficha es una lista de filas de 48 px separadas por 1 px de `borde`: la etiqueta en tinta secundaria a la izquierda y el valor en 700, cifras tabulares, a la derecha (estado con su estación de 26 px con pictograma, distancia «de ti» o «del centro del mapa» si no hay GPS, hora del reporte y vigencia). Debajo, «¿Sigue ahí?» en Title con una ayuda Secondary y los dos botones de voto; si no se puede votar, una nota en superficie con esquina de 14 px.
 
 ### Tarjeta «¿Sigue ahí?»
 
@@ -369,11 +377,11 @@ Arriba de «Mis zonas», un bloque separado por una divisoria de 1 px con el est
 
 La hoja «Instalar Alerta LP» tiene dos versiones. En Android y escritorio, el botón primario «Instalar app». En iPhone, tres pasos en filas de 64 px con borde `borde`: el pictograma en un cuadro de `superficie` de 48 px y esquina de 14 px, nunca en un anillo (el anillo es del reporte), «Paso N.» en 800 y el texto. Bajo el título del panel, la oferta «Instala la app.» ocupa una línea con «Cómo instalar» y un redondo chico para descartarla para siempre.
 
-El aviso del sistema dice «<Categoría> en tu zona» y «Línea X. Toca para verlo en el mapa.», con el icono de 192 px. Los iconos PNG salen de `icon.svg`; el maskable y el de Apple llevan el dibujo al 80 % sobre tinta a sangre.
+El aviso del sistema dice «<Categoría> en tu zona» y «<Nombre de la categoría>. Toca para verlo en el mapa.», con el icono de 192 px. Los iconos PNG salen de `icon.svg`; el maskable y el de Apple llevan el dibujo al 80 % sobre tinta a sangre.
 
 ### Avisos
 
-Rectángulo de tinta con texto blanco 700, arriba y centrado, máximo 440 px; el tono es un filo inferior de 4 px, nunca un fondo de color.
+Rectángulo de tinta con texto blanco 700, arriba y centrado, máximo 440 px; el tono es un filo inferior de 4 px, nunca un fondo de color. Puede llevar una acción con borde blanco de 2 px y 48 px de alto: «Añadir detalle» tras un reporte creado, o «Deshacer» mientras corre el plazo de 5 s de un reporte nuevo («Reportando el bloqueo…»); ese aviso dura exactamente el plazo.
 
 ### Mapa
 
@@ -387,7 +395,7 @@ Salida exponencial `cubic-bezier(0.16, 1, 0.3, 1)`, 180 ms para respuestas al to
 
 ### Do:
 
-- **Do** dibujar todo reporte como estación en anillo con contorno de tinta, con el color de su línea tomado de `categorias.ts`.
+- **Do** dibujar todo reporte como estación en anillo con contorno de tinta, con el color de su línea tomado de `categorias.ts` y, desde 24 px, su pictograma al centro.
 - **Do** usar el centro relleno solo para «confirmado» y el centro blanco para «activo».
 - **Do** mantener el mapa base en escala de grises para que las líneas sean lo primero que se lee.
 - **Do** separar lo que está en la página con bordes de 1 px y reservar la sombra a lo que flota.
@@ -400,7 +408,8 @@ Salida exponencial `cubic-bezier(0.16, 1, 0.3, 1)`, 180 ms para respuestas al to
 
 - **Don't** usar un color de línea como fondo de página, de tarjeta o de botón.
 - **Don't** asignar verde, azul ni plateada a una categoría: son colores de sistema.
-- **Don't** usar alfileres rojos ni un botón flotante azul con «+» para reportar: reportar es añadir una estación.
+- **Don't** usar alfileres rojos ni un botón flotante azul con «+» para reportar: reportar es añadir una estación. Tampoco alfileres con punta para los reportes: la ubicación pública es aproximada y una punta promete una exactitud que no tiene.
+- **Don't** distinguir categorías solo por el color: el pictograma va siempre con él.
 - **Don't** añadir halos, resplandores ni pulsos al punto de conexión o a las estaciones.
 - **Don't** introducir una segunda familia tipográfica ni tamaños fuera de la escala de cinco pasos.
 - **Don't** cortar el tramo de color del diagrama con divisorias.

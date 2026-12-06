@@ -39,7 +39,8 @@ function Ficha({ reporte, desde, conGps }: PropsFicha) {
           <Estacion
             color={categoria.color}
             estado={confirmado ? 'CONFIRMADO' : 'ACTIVO'}
-            tamano={22}
+            tamano={26}
+            codigo={categoria.codigo}
           />
           {confirmado ? 'Confirmado por la comunidad' : 'Sin confirmar'}
         </dd>
@@ -108,7 +109,7 @@ export function HojaDeDetalle({ reportes }: PropsDetalle) {
   };
 
   return (
-    <Hoja abierta alCerrar={cerrar} titulo={categoria.nombre} ayuda={`Línea ${categoria.linea}`}>
+    <Hoja abierta alCerrar={cerrar} titulo={categoria.nombre}>
       <Ficha reporte={reporte} desde={desde} conGps={conGps} />
       {motivo ? (
         <p className="detalle__nota">{motivo}</p>

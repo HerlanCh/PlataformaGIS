@@ -36,7 +36,7 @@ export function avisoDeReporte(dato: unknown): AvisoMostrable | null {
   const categoria = categoriaDe(dato.codigoCategoria);
   return {
     titulo: `${categoria.corto} en tu zona`,
-    cuerpo: `Línea ${categoria.linea}. Toca para verlo en el mapa.`,
+    cuerpo: `${categoria.nombre}. Toca para verlo en el mapa.`,
     etiqueta: `reporte-${dato.idReporte}`,
     url: enlaceAlReporte(dato.idReporte, dato.publicLocation),
   };

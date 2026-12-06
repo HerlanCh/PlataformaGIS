@@ -109,6 +109,8 @@ button {
 
 .app {
   display: grid;
+  /* La columna no crece con su contenido: la leyenda se desliza dentro de ella. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr;
   height: 100dvh;
 }
@@ -191,12 +193,28 @@ button {
   border-color: var(--tinta-2);
 }
 
+/*
+ * Leyenda que filtra: los chips de los tipos de incidente en una fila que se desliza de lado en el
+ * teléfono. El último chip queda cortado en el borde y así se nota que hay más.
+ */
+.leyenda {
+  display: flex;
+  gap: var(--e-2);
+  margin: 0;
+  padding: 0 var(--e-4) var(--e-2);
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+.leyenda > li {
+  flex: none;
+}
+
 .red {
   display: flex;
   height: 6px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .red__linea {
@@ -209,7 +227,8 @@ button {
 .mapa {
   position: relative;
   flex: 1;
-  min-height: 42dvh;
+  /* Con la leyenda en la cabecera, 38dvh deja entero el panel en un teléfono de 390 × 844. */
+  min-height: 38dvh;
 }
 
 .mapa__lienzo {
@@ -246,7 +265,10 @@ button {
   transform: scale(0.94);
 }
 
+/* El icono mide 44 px para el dedo; la estación de 32 px va centrada en él. */
 .marcador {
+  display: grid;
+  place-items: center;
   background: none;
   border: 0;
 }
@@ -267,8 +289,8 @@ button {
 .marcador--marcado::after {
   content: '';
   position: absolute;
-  top: -6px;
-  right: -6px;
+  top: 0;
+  right: 0;
   width: 16px;
   height: 16px;
   border: 2px solid var(--fondo);
@@ -292,17 +314,31 @@ button {
   border-radius: 6px;
 }
 
-/* Un grupo es una estación de transbordo: anillo de tinta con el total. */
+/*
+ * Un grupo es una estación de transbordo: anillo de tinta con el total y, entre ambos, un tramo de
+ * cada línea que reúne, proporcional a sus reportes.
+ */
 .transbordo {
   display: grid;
   place-items: center;
-  border: 4px solid var(--tinta);
   border-radius: 50%;
-  background: var(--fondo);
+  background: none;
   font-weight: 800;
   font-size: var(--t-2);
   font-variant-numeric: tabular-nums;
   box-shadow: 0 2px 6px rgb(20 24 29 / 25%);
+}
+
+/* Leaflet da `z-index: 200` a todo SVG del mapa: el anillo vuelve al fondo y el total queda encima. */
+.transbordo svg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.transbordo__total {
+  position: relative;
+  z-index: 1;
 }
 
 .yo {
@@ -355,6 +391,8 @@ button {
 .panel {
   display: flex;
   flex-direction: column;
+  /* En un teléfono bajo el panel cede alto y su lista se desliza: la página nunca se desplaza. */
+  min-height: 0;
   max-height: 46dvh;
   background: var(--fondo);
   border-top: 1px solid var(--borde);
@@ -675,7 +713,7 @@ li:last-child > .diagrama__fila .diagrama__datos {
 
 .linea {
   display: grid;
-  grid-template-columns: 30px 1fr 26px;
+  grid-template-columns: 30px 1fr auto;
   align-items: center;
   gap: var(--e-3);
   width: 100%;

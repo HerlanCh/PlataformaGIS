@@ -4,13 +4,20 @@ import { URL_API } from '../../configuracion.js';
 import type { Punto } from '../../domain/geo.js';
 import { useEstado } from '../../estado.js';
 import {
+  descartar,
   encolar,
   enviarPendientes,
   ETIQUETA_DE_SINCRONIZACION,
   pendientes,
 } from '../../services/cola.js';
 import type { ResultadoDeEnvio } from '../../services/cola.js';
-import { mensajeDeResultado, mensajeDeUbicacion } from './mensajes.js';
+import { deshacer, ESPERA_PARA_DESHACER_MS, esperarParaDeshacer, retenidos } from './deshacer.js';
+import {
+  MENSAJE_DESHECHO,
+  mensajeDeResultado,
+  mensajeDeUbicacion,
+  textoDeEspera,
+} from './mensajes.js';
 
 /** Posición actual del GPS, con un límite de espera para no colgar el reporte. */
 export function leerPosicion(): Promise<Punto> {
@@ -39,7 +46,7 @@ export function useEnviarCola() {
   const consulta = useQueryClient();
   return useCallback(async (): Promise<ResultadoDeEnvio[]> => {
     const { avisar, fijarPendientes } = useEstado.getState();
-    const resultados = await enviarPendientes(URL_API);
+    const resultados = await enviarPendientes(URL_API, fetch, retenidos());
     fijarPendientes((await pendientes()).length);
     const ultimo = resultados.at(-1);
     if (ultimo) {
@@ -57,14 +64,16 @@ export function useEnviarCola() {
 }
 
 /**
- * Reporte en dos toques (HU-01): el segundo toque, sobre la categoría, toma la posición del GPS,
- * guarda el reporte en la cola local y lo envía. Sin señal, queda pendiente (HU-05).
+ * Reporte en dos toques (HU-01): el segundo toque, sobre la categoría, toma la posición del GPS y
+ * guarda el reporte en la cola local. Durante unos segundos se puede deshacer; después se envía.
+ * Sin señal, queda pendiente (HU-05).
  */
 export function useReportar() {
   const enviarCola = useEnviarCola();
   return useCallback(
     async (codigoCategoria: string): Promise<void> => {
-      const { avisar, cerrarHoja, fijarPendientes, fijarPosicion } = useEstado.getState();
+      const { avisar, avisarConDeshacer, cerrarHoja, fijarPendientes, fijarPosicion } =
+        useEstado.getState();
       cerrarHoja();
       let posicion: Punto;
       try {
@@ -75,8 +84,18 @@ export function useReportar() {
         return;
       }
       fijarPosicion(posicion);
-      await encolar({ codigoCategoria, ...posicion });
-      fijarPendientes((await pendientes()).length);
+      const { clave } = await encolar({ codigoCategoria, ...posicion });
+      avisarConDeshacer(
+        textoDeEspera(codigoCategoria),
+        () => deshacer(clave),
+        ESPERA_PARA_DESHACER_MS,
+      );
+      if (await esperarParaDeshacer(clave, ESPERA_PARA_DESHACER_MS)) {
+        await descartar(clave);
+        fijarPendientes((await pendientes()).length);
+        avisar(MENSAJE_DESHECHO.tono, MENSAJE_DESHECHO.texto);
+        return;
+      }
       await enviarCola();
     },
     [enviarCola],

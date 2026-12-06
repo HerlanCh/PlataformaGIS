@@ -924,3 +924,40 @@ reales durante semanas, y ninguno se registra antes de medirlo.
 - Prueba primero: `openapi.test.ts` exige DOMPurify 3.4.17 o superior (falló con la 3.4.0) y que `/docs` cargue todos sus
   recursos con el iniciador del plugin.
 - Se registró el defecto en `docs/seguridad/owasp-top-10.md`.
+
+## [2026-12-06] — Mejora de interfaz: marcadores con pictograma, leyenda que filtra y «Deshacer» al reportar
+
+### Qué se hizo
+- **Marcadores con pictograma (WCAG 1.4.1).** La categoría solo se distinguía por el color: con deuteranopia la roja,
+  la café, la naranja y la amarilla se confunden. La estación del mapa (32 px) lleva ahora el pictograma de Lucide de su
+  categoría al centro: en tinta sobre el centro blanco si está activa; en blanco o tinta, según el contraste, sobre el
+  color si está confirmada. Las mismas estaciones con pictograma aparecen en el panel «Cerca de ti», las hojas, el
+  detalle y la tarjeta «¿Sigue ahí?». Cada icono de Leaflet se crea una vez por combinación (categoría, estado, fuente
+  oficial, marca) y lo comparten los marcadores iguales; el área táctil del marcador pasó de 28 a 44 px.
+- **Transbordo con la composición del grupo.** El grupo muestra un tramo de cada línea proporcional a sus reportes, con
+  el total al centro, y el lector de pantalla dice «5 incidentes agrupados: Robo 3, Jauría 2». Desde el zoom 17 (nivel
+  de calle) ningún reporte se agrupa.
+- **Leyenda que filtra.** Bajo la cabecera, un chip por tipo de incidente (estación con pictograma y nombre corto); un
+  toque lo oculta o lo muestra, sin abrir la hoja de filtros. La franja de la red se mantiene como firma visual y sigue
+  rayando las líneas ocultas.
+- **«Deshacer» al reportar (HU-01).** El reporte se guarda en la cola al instante, pero se retiene 5 s con el aviso
+  «Reportando el bloqueo…» y el botón «Deshacer». Deshacer lo saca de la cola sin enviarlo; si la app pasa a segundo
+  plano, se envía enseguida. El envío de la cola salta los reportes retenidos. Los 2 s de HU-02 se cuentan desde que la
+  API crea el reporte, así que no cambian.
+- **Sin la jerga de la red en los textos.** «Línea Amarilla · se muestra 6 h» pasa a «Se muestra 6 h», el detalle ya no
+  lleva «Línea X» como ayuda y el aviso push dice el nombre de la categoría. La metáfora del teleférico queda en el diseño.
+- **Alto en el teléfono.** La leyenda agrega una fila a la cabecera: el mínimo del mapa baja de 42 a 38 dvh y el panel
+  puede encogerse en pantallas bajas. En 390 × 844 el panel sigue entero; en 375 × 667 la página ya no se desplaza
+  (antes de este cambio sobraban 39 px).
+- `DESIGN.md` describe la estación con pictograma, el transbordo, la leyenda y el aviso con «Deshacer».
+
+### Verificación
+- Vitest de la web: 227 pruebas en verde, entre ellas una que compara cada pictograma con su componente de
+  `lucide-react` para detectar si se desalinean al actualizar la librería.
+- JS inicial: 155,1 KB comprimido (154,1 KB antes; límite 250 KB).
+- Revisión visual con la API simulada en 390 × 844, 375 × 667 y 1366 × 800.
+
+### Nota para la evaluación (ADR-007)
+- El componente de mapa es el mismo en las dos vistas de la evaluación, así que el cambio de marcadores y de grupos les
+  afecta por igual. Conviene que el ensayo general y el piloto usen ya esta versión, para no cambiar el instrumento a
+  mitad del estudio.

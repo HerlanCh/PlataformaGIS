@@ -127,11 +127,12 @@ describe('detalle del reporte y votos (HU-03)', () => {
     return montar(<HojaDeDetalle reportes={lista} />);
   };
 
-  it('HU-03: muestra la línea, el estado, la distancia y la vigencia', async () => {
+  it('HU-03: muestra la categoría, el estado, la distancia y la vigencia', async () => {
     abrir();
 
     expect(screen.getByRole('heading', { name: 'Bloqueo o protesta vial' })).toBeTruthy();
-    expect(screen.getByText('Línea Amarilla')).toBeTruthy();
+    // Sin la jerga de la red: la línea es diseño, no algo que la persona tenga que descifrar.
+    expect(screen.queryByText(/Línea/)).toBeNull();
     expect(screen.getByText('Sin confirmar')).toBeTruthy();
     expect(screen.getByText('a 300 m de ti')).toBeTruthy();
     expect(await screen.findByRole('button', { name: 'Sigue ahí' })).toBeTruthy();
@@ -372,14 +373,36 @@ describe('filtros', () => {
     expect(useEstado.getState().filtrosAbiertos).toBe(false);
   });
 
-  it('la franja del encabezado marca las líneas ocultas', () => {
+  it('la leyenda y la franja del encabezado marcan las líneas ocultas', () => {
     useEstado.setState({ filtros: { ocultas: ['jauria'], antiguedad: 'todos' } });
     const { container } = render(<Encabezado />);
 
     expect(container.querySelectorAll('.red__linea[data-oculta]')).toHaveLength(1);
-    expect(screen.getByText(/Jauría de perros agresivos \(oculta por los filtros\)/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Jauría' }).ariaPressed).toBe('false');
+    expect(screen.getByRole('button', { name: 'Bloqueo' }).ariaPressed).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Mis zonas' }));
     expect(useEstado.getState().zonasAbiertas).toBe(true);
+  });
+
+  it('HU-02: un toque en la leyenda oculta un tipo de incidente y otro lo vuelve a mostrar', () => {
+    useEstado.setState({ filtros: SIN_FILTROS });
+    const { container } = render(<Encabezado />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Robo' }));
+    expect(useEstado.getState().filtros.ocultas).toEqual(['robo']);
+    expect(screen.getByRole('button', { name: 'Robo' }).ariaPressed).toBe('false');
+    expect(container.querySelectorAll('.red__linea[data-oculta]')).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Robo' }));
+    expect(useEstado.getState().filtros).toEqual(SIN_FILTROS);
+  });
+
+  it('HU-02: cada chip de la leyenda lleva el pictograma de su tipo', () => {
+    const { container } = render(<Encabezado />);
+
+    // Sin depender del color (WCAG 1.4.1): cada estación de la leyenda dibuja su pictograma.
+    const estaciones = container.querySelectorAll('.leyenda .estacion svg svg');
+    expect(estaciones).toHaveLength(5);
   });
 
   it('el panel dice cuántos incidentes esconden los filtros y permite quitarlos', () => {

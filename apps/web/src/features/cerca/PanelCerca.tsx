@@ -63,7 +63,11 @@ function FilaEstacion({ fila, conGps }: { readonly fila: Fila; readonly conGps: 
         onClick={() => useEstado.getState().abrirDetalle(reporte.id)}
       >
         <span className="diagrama__tramo" aria-hidden="true">
-          <Estacion color={categoria.color} estado={confirmado ? 'CONFIRMADO' : 'ACTIVO'} />
+          <Estacion
+            color={categoria.color}
+            estado={confirmado ? 'CONFIRMADO' : 'ACTIVO'}
+            codigo={categoria.codigo}
+          />
         </span>
         <span className="diagrama__texto">
           <span className="diagrama__nombre">{categoria.corto}</span>

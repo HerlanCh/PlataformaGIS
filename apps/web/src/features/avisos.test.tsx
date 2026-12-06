@@ -240,7 +240,7 @@ describe('aviso push en el service worker (HU-08)', () => {
       }),
     ).toEqual({
       titulo: 'Bloqueo en tu zona',
-      cuerpo: 'Línea Amarilla. Toca para verlo en el mapa.',
+      cuerpo: 'Bloqueo o protesta vial. Toca para verlo en el mapa.',
       etiqueta: 'reporte-r1',
       url: '/?reporte=r1&lat=-16.5&lon=-68.13',
     });

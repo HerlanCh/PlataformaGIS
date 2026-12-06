@@ -3,6 +3,7 @@ import L from 'leaflet';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CENTRO_LA_PAZ } from '../../domain/geo.js';
 import { useEstado } from '../../estado.js';
+import type { ReportePublico } from '../../domain/reportes.js';
 import type { Zona } from '../../services/zonas.js';
 import { Mapa } from './Mapa.js';
 import type { Calor } from './Mapa.js';
@@ -108,5 +109,75 @@ describe('capas del mapa', () => {
     act(() => useEstado.setState({ capa: 'incidentes' }));
     rerender(<Mapa reportes={[]} calor={SIN_CALOR} zonas={[]} />);
     expect(container.querySelector('.barra-calor')).toBeNull();
+  });
+});
+
+const reporte = (id: string, cambios: Partial<ReportePublico> = {}): ReportePublico => ({
+  id,
+  codigoCategoria: 'jauria',
+  estado: 'ACTIVO',
+  publicLocation: CENTRO_LA_PAZ,
+  creadoEn: '2026-10-18T12:00:00.000Z',
+  caducaEn: '2026-10-18T14:00:00.000Z',
+  fuenteOficial: null,
+  ...cambios,
+});
+
+/** El grupo de marcadores que arma el mapa, con las opciones con que se creó. */
+function montarConGrupo(reportes: ReportePublico[]) {
+  const crear = vi.spyOn(L, 'markerClusterGroup');
+  render(<Mapa reportes={reportes} calor={SIN_CALOR} zonas={[]} />);
+  const opciones = crear.mock.calls[0]![0]!;
+  const grupo = crear.mock.results[0]!.value as L.MarkerClusterGroup;
+  crear.mockRestore();
+  return { opciones, marcadores: grupo.getLayers() as L.Marker[] };
+}
+
+describe('marcadores del mapa', () => {
+  it('HU-02: cada reporte es una estación con el pictograma de su tipo y un área táctil de 44 px', () => {
+    const { marcadores } = montarConGrupo([reporte('a')]);
+    const icono = marcadores[0]!.options.icon as L.DivIcon;
+
+    expect(icono.options.iconSize).toEqual([44, 44]);
+    expect(icono.options.iconAnchor).toEqual([22, 22]);
+    // El trazo del hocico del perro: el tipo se reconoce sin depender del color.
+    expect(String(icono.options.html)).toContain('M11.25 16.25h1.5L12 17z');
+    expect(icono.options.className).toBe('marcador');
+  });
+
+  it('HU-02: los reportes iguales comparten el mismo icono; uno oficial o confirmado, otro', () => {
+    const { marcadores } = montarConGrupo([
+      reporte('a'),
+      reporte('b'),
+      reporte('c', { estado: 'CONFIRMADO' }),
+      reporte('d', { fuenteOficial: 'TRANSITO' }),
+    ]);
+    const [a, b, c, d] = marcadores.map((m) => m.options.icon);
+
+    expect(a).toBe(b);
+    expect(c).not.toBe(a);
+    expect((d as L.DivIcon).options.className).toBe('marcador marcador--oficial');
+  });
+
+  it('HU-02: un grupo es un transbordo con un tramo por tipo y su composición para lectores', () => {
+    const { opciones, marcadores } = montarConGrupo([
+      reporte('a'),
+      reporte('b', { codigoCategoria: 'robo' }),
+      reporte('c'),
+    ]);
+    const grupo = { getAllChildMarkers: () => marcadores } as unknown as L.MarkerCluster;
+    const icono = opciones.iconCreateFunction!(grupo) as L.DivIcon;
+    const html = String(icono.options.html);
+
+    expect(icono.options.className).toBe('transbordo');
+    expect(html).toContain('<span class="transbordo__total" aria-hidden="true">3</span>');
+    expect(html).toContain('3 incidentes agrupados: Robo 1, Jauría 2');
+    expect(html.match(/stroke-dasharray/g)).toHaveLength(2);
+  });
+
+  it('HU-02: a nivel de calle (zoom 17) ningún reporte se agrupa', () => {
+    const { opciones } = montarConGrupo([]);
+
+    expect(opciones.disableClusteringAtZoom).toBe(17);
   });
 });

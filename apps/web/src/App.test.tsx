@@ -5,6 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App.js';
 import { useEstado } from './estado.js';
 import { reiniciarAlmacen } from './services/almacen.js';
+import { pendientes } from './services/cola.js';
+
+// El plazo para deshacer se acorta: las pruebas no esperan cinco segundos por reporte.
+vi.mock('./features/reporte/deshacer.js', async (original) => ({
+  ...(await original<typeof import('./features/reporte/deshacer.js')>()),
+  ESPERA_PARA_DESHACER_MS: 400,
+}));
+
+const ESPERA = { timeout: 3000 };
 
 vi.mock('socket.io-client', () => ({
   io: vi.fn(() => ({
@@ -149,10 +158,27 @@ describe('PWA: mapa en vivo y reporte en dos toques', () => {
 
     await reportarBloqueo();
 
-    expect(await screen.findByText('Reporte enviado. Ya aparece en el mapa.')).toBeTruthy();
+    expect(await screen.findByText('Reportando el bloqueo…')).toBeTruthy();
+    expect(reportesEnviados).toEqual([]);
+    expect(
+      await screen.findByText('Reporte enviado. Ya aparece en el mapa.', {}, ESPERA),
+    ).toBeTruthy();
     expect(reportesEnviados).toEqual([
       { codigoCategoria: 'bloqueo', latitud: -16.4955, longitud: -68.1336 },
     ]);
+  });
+
+  it('HU-01: durante unos segundos el reporte se puede deshacer y no se envía', async () => {
+    montar();
+
+    await reportarBloqueo();
+    await screen.findByText('Reportando el bloqueo…');
+    fireEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
+
+    expect(await screen.findByText('Reporte deshecho. No se envió.')).toBeTruthy();
+    await new Promise((listo) => setTimeout(listo, 600));
+    expect(reportesEnviados).toEqual([]);
+    expect(await pendientes()).toEqual([]);
   });
 
   it('HU-05: sin señal el reporte queda pendiente y se envía al volver la conexión', async () => {
@@ -161,7 +187,9 @@ describe('PWA: mapa en vivo y reporte en dos toques', () => {
 
     await reportarBloqueo();
 
-    expect(await screen.findByText(/Sin señal: tu reporte se enviará solo/)).toBeTruthy();
+    expect(
+      await screen.findByText(/Sin señal: tu reporte se enviará solo/, {}, ESPERA),
+    ).toBeTruthy();
     expect(await screen.findByText('1 reporte pendiente de envío')).toBeTruthy();
 
     sinSenal = false;

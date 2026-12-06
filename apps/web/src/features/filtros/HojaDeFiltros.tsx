@@ -27,7 +27,7 @@ export function HojaDeFiltros() {
         valor={filtros.antiguedad}
         alCambiar={fijarAntiguedad}
       />
-      <p className="hoja__seccion">Líneas</p>
+      <p className="hoja__seccion">Tipos de incidente</p>
       <ul className="lineas">
         {CATEGORIAS.map((categoria) => {
           const visible = !filtros.ocultas.includes(categoria.codigo);
@@ -40,11 +40,16 @@ export function HojaDeFiltros() {
                 aria-pressed={visible}
                 onClick={() => alternarLinea(categoria.codigo)}
               >
-                <Estacion color={categoria.color} estado="CONFIRMADO" tamano={30} />
+                <Estacion
+                  color={categoria.color}
+                  estado="CONFIRMADO"
+                  tamano={30}
+                  codigo={categoria.codigo}
+                />
                 <span className="linea__texto">
                   <span className="linea__nombre">{categoria.nombre}</span>
                   <span className="linea__detalle">
-                    Línea {categoria.linea} · {visible ? 'se ve en el mapa' : 'oculta'}
+                    {visible ? 'Se ve en el mapa' : 'Oculto en el mapa'}
                   </span>
                 </span>
                 <Ojo className="linea__icono" aria-hidden="true" size={24} strokeWidth={TRAZO} />
