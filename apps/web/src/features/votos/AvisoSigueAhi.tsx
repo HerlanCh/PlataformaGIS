@@ -41,6 +41,7 @@ export function AvisoSigueAhi({ reportes }: { readonly reportes: readonly Report
           color={categoria.color}
           estado={reporte.estado === 'CONFIRMADO' ? 'CONFIRMADO' : 'ACTIVO'}
           tamano={26}
+          codigo={categoria.codigo}
         />
         <h2 id="titulo-sigue-ahi" className="sigue-ahi__titulo">
           {`¿Sigue ahí ${categoria.articulo} ${categoria.corto.toLowerCase()}${

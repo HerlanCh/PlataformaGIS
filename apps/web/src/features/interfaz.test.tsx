@@ -188,7 +188,7 @@ describe('Hoja de categorías (HU-01: dos toques)', () => {
     useEstado.setState({ hojaAbierta: true });
     render(<HojaDeCategorias alElegir={alElegir} />);
 
-    const botones = screen.getAllByRole('button', { name: /Línea/ });
+    const botones = screen.getAllByRole('button', { name: /Se muestra \d+ h/ });
     fireEvent.click(screen.getByRole('button', { name: /Bloqueo o protesta vial/ }));
 
     expect(botones).toHaveLength(5);
@@ -222,12 +222,18 @@ describe('Hoja de categorías (HU-01: dos toques)', () => {
 });
 
 describe('Encabezado y avisos', () => {
-  it('muestra el estado del tiempo real y la leyenda de las líneas', () => {
+  it('muestra el estado del tiempo real y la leyenda de los tipos de incidente', () => {
     useEstado.setState({ conexion: 'en-vivo' });
     render(<Encabezado />);
 
     expect(screen.getByText('En vivo')).toBeTruthy();
-    expect(screen.getByRole('list', { name: /Líneas de la red/ }).children).toHaveLength(5);
+    expect(screen.getByRole('list', { name: /Tipos de incidente/ }).children).toHaveLength(5);
+  });
+
+  it('el encabezado con la leyenda no tiene infracciones de accesibilidad', async () => {
+    const { container } = render(<Encabezado />);
+
+    expect(await infracciones(container)).toEqual([]);
   });
 
   it('un aviso se anuncia y desaparece solo', () => {
@@ -240,6 +246,22 @@ describe('Encabezado y avisos', () => {
     vi.useRealTimers();
 
     expect(screen.queryByText('Reporte enviado.')).toBeNull();
+  });
+
+  it('HU-01: el aviso de un reporte en espera ofrece deshacerlo y dura lo que su plazo', () => {
+    vi.useFakeTimers();
+    const alDeshacer = vi.fn();
+    render(<Avisos />);
+
+    act(() => useEstado.getState().avisarConDeshacer('Reportando el robo…', alDeshacer, 5000));
+    fireEvent.click(screen.getByRole('button', { name: 'Deshacer' }));
+    expect(alDeshacer).toHaveBeenCalledOnce();
+    expect(screen.queryByText('Reportando el robo…')).toBeNull();
+
+    act(() => useEstado.getState().avisarConDeshacer('Reportando el robo…', alDeshacer, 5000));
+    act(() => vi.advanceTimersByTime(5100));
+    vi.useRealTimers();
+    expect(screen.queryByText('Reportando el robo…')).toBeNull();
   });
 });
 

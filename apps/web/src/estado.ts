@@ -14,6 +14,10 @@ export interface Aviso {
   readonly texto: string;
   /** Reporte recién creado al que el aviso ofrece añadir un detalle. */
   readonly idParaDescribir?: string;
+  /** Acción «Deshacer» de un reporte que aún no se envió. */
+  readonly alDeshacer?: () => void;
+  /** Cuánto se muestra, si no es lo de siempre (el aviso de deshacer dura lo que su plazo). */
+  readonly duracionMs?: number;
 }
 
 export type Capa = 'incidentes' | 'calor';
@@ -60,6 +64,7 @@ interface EstadoApp {
   cerrarHoja(): void;
   fijarPendientes(pendientes: number): void;
   avisar(tono: TonoDeAviso, texto: string, idParaDescribir?: string): void;
+  avisarConDeshacer(texto: string, alDeshacer: () => void, duracionMs: number): void;
   descartarAviso(): void;
   abrirDetalle(idReporte: string): void;
   cerrarDetalle(): void;
@@ -151,6 +156,8 @@ export const useEstado = create<EstadoApp>((set) => ({
         ...(idParaDescribir === undefined ? {} : { idParaDescribir }),
       },
     }),
+  avisarConDeshacer: (texto, alDeshacer, duracionMs) =>
+    set({ aviso: { id: siguienteAviso++, tono: 'info', texto, alDeshacer, duracionMs } }),
   descartarAviso: () => set({ aviso: null }),
   abrirDetalle: (detalle) => set({ detalle }),
   cerrarDetalle: () => set({ detalle: null }),

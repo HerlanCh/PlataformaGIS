@@ -1,7 +1,8 @@
-import { BarChart3, BellRing, ShieldCheck } from 'lucide-react';
+import { BarChart3, BellRing, EyeOff, ShieldCheck } from 'lucide-react';
 import { CATEGORIAS } from '../domain/categorias.js';
 import { useEstado } from '../estado.js';
 import type { EstadoDeConexion } from '../services/tiempo-real.js';
+import { Estacion } from './Estacion.js';
 import { TRAZO } from './iconos.js';
 
 const TEXTO_DE_CONEXION: Record<EstadoDeConexion, string> = {
@@ -11,8 +12,42 @@ const TEXTO_DE_CONEXION: Record<EstadoDeConexion, string> = {
 };
 
 /**
- * Cabecera: el nombre, el estado del tiempo real, las zonas suscritas y la franja de la red, que
- * es la leyenda. Una línea apagada por los filtros se ve atenuada en la franja.
+ * La leyenda del mapa, que también filtra: un chip por tipo de incidente, con su estación y su
+ * pictograma. Un toque lo oculta o lo vuelve a mostrar, sin abrir la hoja de filtros.
+ */
+function Leyenda() {
+  const ocultas = useEstado((s) => s.filtros.ocultas);
+  const alternarLinea = useEstado((s) => s.alternarLinea);
+  return (
+    <ul
+      className="leyenda"
+      aria-label="Tipos de incidente en el mapa: toca uno para ocultarlo o mostrarlo"
+    >
+      {CATEGORIAS.map((c) => {
+        const visible = !ocultas.includes(c.codigo);
+        return (
+          <li key={c.codigo}>
+            <button
+              type="button"
+              className="chip"
+              aria-pressed={visible}
+              onClick={() => alternarLinea(c.codigo)}
+            >
+              <Estacion color={c.color} estado="CONFIRMADO" tamano={24} codigo={c.codigo} />
+              {c.corto}
+              {/* Oculto: el ojo tachado lo dice sin depender del color. */}
+              {!visible && <EyeOff aria-hidden="true" size={16} strokeWidth={TRAZO} />}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/**
+ * Cabecera: el nombre, el estado del tiempo real, las zonas suscritas, la leyenda que filtra y la
+ * franja de la red. Una línea apagada por los filtros se ve rayada en la franja.
  */
 export function Encabezado() {
   const conexion = useEstado((s) => s.conexion);
@@ -57,24 +92,18 @@ export function Encabezado() {
           )}
         </div>
       </div>
-      <ul className="red" aria-label="Líneas de la red: un color por tipo de incidente">
-        {CATEGORIAS.map((c) => {
-          const oculta = ocultas.includes(c.codigo);
-          return (
-            <li
-              key={c.codigo}
-              className="red__linea"
-              data-oculta={oculta || undefined}
-              style={{ '--linea': c.color } as React.CSSProperties}
-            >
-              <span className="solo-lector">
-                Línea {c.linea}: {c.nombre}
-                {oculta ? ' (oculta por los filtros)' : ''}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
+      <Leyenda />
+      {/* La franja es la firma de la red; lo que dice para el lector ya lo dice la leyenda. */}
+      <div className="red" aria-hidden="true">
+        {CATEGORIAS.map((c) => (
+          <span
+            key={c.codigo}
+            className="red__linea"
+            data-oculta={ocultas.includes(c.codigo) || undefined}
+            style={{ '--linea': c.color } as React.CSSProperties}
+          />
+        ))}
+      </div>
     </header>
   );
 }

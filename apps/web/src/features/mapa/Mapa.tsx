@@ -13,6 +13,7 @@ import { useEstado } from '../../estado.js';
 import type { Zona } from '../../services/zonas.js';
 import { estacionSvg } from '../../ui/Estacion.js';
 import { TRAZO } from '../../ui/iconos.js';
+import { contarPorLinea, transbordoHtml } from '../../ui/Transbordo.js';
 import { BarraDeCalor, HerramientasDelMapa } from '../calor/ControlesDeCalor.js';
 import type { CeldaDeCalor } from '../calor/usarMapaDeCalor.js';
 import { leerPosicion } from '../reporte/usarReportar.js';
@@ -37,33 +38,58 @@ const cajaDe = (mapa: L.Map): Caja => {
   };
 };
 
-const iconoDe = (reporte: ReportePublico, marcado = false) =>
-  L.divIcon({
-    // Un incidente de fuente oficial lleva un marco de tinta (HU-13); uno marcado en la tarea de
-    // evaluación, un anillo (ADR-007).
-    className: [
-      'marcador',
-      reporte.fuenteOficial ? 'marcador--oficial' : '',
-      marcado ? 'marcador--marcado' : '',
-    ]
-      .filter(Boolean)
-      .join(' '),
-    html: estacionSvg(
-      categoriaDe(reporte.codigoCategoria).color,
-      reporte.estado === 'CONFIRMADO' ? 'CONFIRMADO' : 'ACTIVO',
-      28,
-    ),
-    iconSize: [28, 28],
-    iconAnchor: [14, 14],
-  });
+/** Lado de la estación en el mapa y de su área táctil, que la rodea sin verse. */
+const TAMANO_DE_ESTACION = 32;
+const AREA_DE_TOQUE = 44;
 
-/** Un grupo se dibuja como una estación de transbordo: un anillo de tinta con el total. */
-const iconoDeGrupo = (grupo: L.MarkerCluster) =>
-  L.divIcon({
-    className: 'transbordo',
-    html: `<span>${grupo.getChildCount()}</span>`,
-    iconSize: [38, 38],
-  });
+/** A partir de este zoom (nivel de calle) cada reporte se ve suelto, sin agrupar. */
+const ZOOM_SIN_GRUPOS = 17;
+
+// Hay pocas combinaciones de categoría, estado, fuente y marca: cada icono se crea una sola vez y
+// lo comparten todos los marcadores iguales.
+const iconos = new Map<string, L.DivIcon>();
+
+const iconoDe = (reporte: ReportePublico, marcado = false): L.DivIcon => {
+  const estado = reporte.estado === 'CONFIRMADO' ? 'CONFIRMADO' : 'ACTIVO';
+  const oficial = reporte.fuenteOficial !== null;
+  const clave = [reporte.codigoCategoria, estado, oficial, marcado].join('|');
+  let icono = iconos.get(clave);
+  if (!icono) {
+    icono = L.divIcon({
+      // Un incidente de fuente oficial lleva un marco de tinta (HU-13); uno marcado en la tarea de
+      // evaluación, una insignia con un visto (ADR-007).
+      className: [
+        'marcador',
+        oficial ? 'marcador--oficial' : '',
+        marcado ? 'marcador--marcado' : '',
+      ]
+        .filter(Boolean)
+        .join(' '),
+      html: estacionSvg(
+        categoriaDe(reporte.codigoCategoria).color,
+        estado,
+        TAMANO_DE_ESTACION,
+        reporte.codigoCategoria,
+      ),
+      iconSize: [AREA_DE_TOQUE, AREA_DE_TOQUE],
+      iconAnchor: [AREA_DE_TOQUE / 2, AREA_DE_TOQUE / 2],
+    });
+    iconos.set(clave, icono);
+  }
+  return icono;
+};
+
+/** Categoría de cada marcador, para contar las líneas de un grupo. */
+const categoriaDelMarcador = new WeakMap<L.Marker, string>();
+
+/** Un grupo se dibuja como una estación de transbordo con un tramo de cada línea que reúne. */
+const iconoDeGrupo = (grupo: L.MarkerCluster) => {
+  const codigos = grupo
+    .getAllChildMarkers()
+    .map((marcador) => categoriaDelMarcador.get(marcador) ?? '');
+  const { html, tamano } = transbordoHtml(contarPorLinea(codigos));
+  return L.divIcon({ className: 'transbordo', html, iconSize: [tamano, tamano] });
+};
 
 const etiquetaDe = (reporte: ReportePublico): string => {
   const categoria = categoriaDe(reporte.codigoCategoria);
@@ -202,6 +228,7 @@ export function Mapa({ reportes, calor, zonas, evaluacion, children }: PropsMapa
       iconCreateFunction: iconoDeGrupo,
       showCoverageOnHover: false,
       maxClusterRadius: 48,
+      disableClusteringAtZoom: ZOOM_SIN_GRUPOS,
     }).addTo(mapa);
 
     const dejarDeSeguir = encuadrar(mapa, evaluacionRef.current);
@@ -242,6 +269,7 @@ export function Mapa({ reportes, calor, zonas, evaluacion, children }: PropsMapa
         alt: etiquetar(r),
         keyboard: true,
       }).on('click', () => tocar(r.id));
+      categoriaDelMarcador.set(marcador, r.codigoCategoria);
       marcadores.set(r.id, { marcador, reporte: r });
     }
     grupo.addLayers([...marcadores.values()].map((m) => m.marcador));

@@ -45,6 +45,11 @@ export async function pendientes(): Promise<ReportePendiente[]> {
   return (await abrirAlmacen()).getAllFromIndex('cola', 'orden');
 }
 
+/** Saca de la cola un reporte que aún no se envió (al deshacerlo). */
+export async function descartar(clave: string): Promise<void> {
+  await (await abrirAlmacen()).delete('cola', clave);
+}
+
 async function enviarUno(
   urlApi: string,
   pendiente: ReportePendiente,
@@ -82,16 +87,18 @@ let envioEnCurso: Promise<ResultadoDeEnvio[]> | null = null;
 /**
  * Envía todos los pendientes en orden. Un 5xx o la falta de red los deja en la cola para el
  * próximo intento; cualquier otra respuesta los saca de ella. Dos llamadas simultáneas comparten
- * el mismo envío.
+ * el mismo envío. Los `retenidos` (reportes que aún se pueden deshacer) se dejan para después.
  */
 export function enviarPendientes(
   urlApi: string,
   pedir: typeof fetch = fetch,
+  retenidos: ReadonlySet<string> = new Set(),
 ): Promise<ResultadoDeEnvio[]> {
   envioEnCurso ??= (async () => {
     const db = await abrirAlmacen();
     const resultados: ResultadoDeEnvio[] = [];
     for (const pendiente of await pendientes()) {
+      if (retenidos.has(pendiente.clave)) continue;
       let resultado: Resultado;
       try {
         resultado = await enviarUno(urlApi, pendiente, pedir);

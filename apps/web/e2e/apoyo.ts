@@ -67,7 +67,7 @@ export async function reportar(pagina: Page, categoria: RegExp): Promise<void> {
 export const estacionesEnElMapa = (pagina: Page): Promise<number> =>
   pagina.evaluate(() => {
     const sueltas = document.querySelectorAll('.marcador').length;
-    const agrupadas = [...document.querySelectorAll('.transbordo span')].reduce(
+    const agrupadas = [...document.querySelectorAll('.transbordo__total')].reduce(
       (total, e) => total + Number(e.textContent),
       0,
     );

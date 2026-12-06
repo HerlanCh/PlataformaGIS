@@ -1,7 +1,7 @@
 import { IDBFactory } from 'fake-indexeddb';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { reiniciarAlmacen } from './almacen.js';
-import { encolar, enviarPendientes, pendientes } from './cola.js';
+import { descartar, encolar, enviarPendientes, pendientes } from './cola.js';
 import { idUsuarioActual, obtenerToken } from './sesion.js';
 
 const API = 'http://api.test';
@@ -97,6 +97,20 @@ describe('cola sin conexión (HU-05)', () => {
     const reporte = pedidos.find((p) => p.url.endsWith('/v1/reportes'))!;
     expect(reporte.headers.get('idempotency-key')).toBe(pendiente.clave);
     expect(reporte.headers.get('authorization')).toMatch(/^Bearer tok-/);
+    expect(await pendientes()).toEqual([]);
+  });
+
+  it('HU-01: un reporte retenido para deshacer no se envía; descartado, sale de la cola', async () => {
+    const { pedir, pedidos } = servidor(() => creado());
+    const retenido = await encolar(bloqueo);
+
+    const resultados = await enviarPendientes(API, pedir, new Set([retenido.clave]));
+
+    expect(resultados).toEqual([]);
+    expect(pedidos.some((p) => p.url.endsWith('/v1/reportes'))).toBe(false);
+    expect(await pendientes()).toHaveLength(1);
+
+    await descartar(retenido.clave);
     expect(await pendientes()).toEqual([]);
   });
 

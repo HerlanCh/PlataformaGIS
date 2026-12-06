@@ -1,3 +1,4 @@
+import { categoriaDe } from '../../domain/categorias.js';
 import type { TonoDeAviso } from '../../estado.js';
 import type { Resultado } from '../../services/cola.js';
 import type { ResultadoDeDescripcion } from '../../services/descripcion.js';
@@ -8,6 +9,14 @@ export interface Mensaje {
 }
 
 const minutos = (segundos: number) => Math.max(1, Math.ceil(segundos / 60));
+
+/** Mientras corre el plazo para deshacer: qué se está reportando (HU-01). */
+export function textoDeEspera(codigoCategoria: string): string {
+  const categoria = categoriaDe(codigoCategoria);
+  return `Reportando ${categoria.articulo} ${categoria.corto.toLowerCase()}…`;
+}
+
+export const MENSAJE_DESHECHO: Mensaje = { tono: 'info', texto: 'Reporte deshecho. No se envió.' };
 
 /** Lo que se le dice a quien reportó, según lo que respondió la API (HU-01 y HU-05). */
 export function mensajeDeResultado(resultado: Resultado): Mensaje {
