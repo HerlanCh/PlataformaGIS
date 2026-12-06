@@ -457,6 +457,8 @@ button {
   flex: 1;
   flex-direction: column;
   min-height: 0;
+  /* En un teléfono bajo, lo que no cabe se desliza en vez de quedar bajo «Reportar». */
+  overflow-y: auto;
 }
 
 @media (max-width: 959.98px) {
@@ -490,6 +492,10 @@ button {
 }
 
 .panel__vacio {
+  /* Ocupa lo mismo que las tres filas esqueleto: al terminar la carga el panel no cambia de alto,
+     el mapa no se redimensiona y no se vuelve a pedir la ventana. En un teléfono bajo, cede hasta
+     el alto de su texto. */
+  flex: 1 1 calc(3 * 60px + 4 * var(--e-2));
   padding: var(--e-3) var(--e-4) var(--e-4);
   color: var(--tinta-2);
 }

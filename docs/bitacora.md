@@ -981,6 +981,11 @@ reales durante semanas, y ninguno se registra antes de medirlo.
   «Reportados en»; los tipos ya estaban a la vista en la leyenda. El reporte sigue tomando la ubicación del GPS (HU-01):
   no se agregó tocar el mapa para ubicarlo.
 - La mejora de un mapa base más limpio quedó postergada.
+- **Panel sin saltos al cargar.** La CI de Lighthouse bajó a 0,87 de rendimiento: sin API, el panel pasa del esqueleto
+  (212 px) al mensaje de error (108 px) y el mapa crece; al crecer cambia la ventana, se vuelve a pedir y reaparece el
+  esqueleto (CLS 0,116). Antes la línea «Instala la app.» disimulaba la diferencia. Ahora el mensaje de zona tranquila
+  o de error ocupa lo mismo que el esqueleto y, en un teléfono bajo, la lista se desliza en vez de quedar bajo
+  «Reportar» (en 375 × 667 «Reintentar» quedaba tapado). CLS 0 y rendimiento 0,91 en Lighthouse local.
 
 ### Verificación
 - Vitest: 1498 pruebas en verde (las de integración se omiten sin Docker); la web suma pruebas de la gracia de conexión,
