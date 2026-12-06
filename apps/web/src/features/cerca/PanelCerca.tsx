@@ -1,6 +1,7 @@
 import { CloudOff, LocateFixed, RotateCw } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { categoriaDe } from '../../domain/categorias.js';
+import { ANTIGUEDADES } from '../../domain/filtros.js';
 import { distanciaM, formatearDistancia } from '../../domain/geo.js';
 import type { Punto } from '../../domain/geo.js';
 import { vigenciaDe } from '../../domain/reportes.js';
@@ -8,11 +9,16 @@ import type { ReportePublico } from '../../domain/reportes.js';
 import { useEstado } from '../../estado.js';
 import { Estacion } from '../../ui/Estacion.js';
 import { TRAZO } from '../../ui/iconos.js';
+import { Segmentado } from '../../ui/Segmentado.js';
+import { usarEscritorio } from '../../ui/usarEscritorio.js';
 import { OfertaDeInstalar } from '../instalar/OfertaDeInstalar.js';
 import { leerPosicion } from '../reporte/usarReportar.js';
 
 /** Estaciones que caben en el diagrama de un teléfono (390 × 844) sin cortar una fila. */
-const MAXIMO = 4;
+export const MAXIMO_EN_TELEFONO = 4;
+
+/** En escritorio el panel ocupa todo el alto: caben el doble. */
+export const MAXIMO_EN_ESCRITORIO = 8;
 
 interface Fila {
   readonly reporte: ReportePublico;
@@ -148,6 +154,25 @@ function Ocultos({ cantidad }: { readonly cantidad: number }) {
   );
 }
 
+/**
+ * En escritorio sobra lugar para tener a la vista desde hace cuánto se muestran los incidentes,
+ * sin abrir la hoja de filtros; los tipos ya están a la vista en la leyenda del encabezado.
+ */
+function Antiguedad() {
+  const antiguedad = useEstado((s) => s.filtros.antiguedad);
+  const fijarAntiguedad = useEstado((s) => s.fijarAntiguedad);
+  return (
+    <div className="panel__filtros">
+      <Segmentado
+        etiqueta="Reportados en"
+        opciones={ANTIGUEDADES}
+        valor={antiguedad}
+        alCambiar={fijarAntiguedad}
+      />
+    </div>
+  );
+}
+
 function Pendientes({ cantidad }: { readonly cantidad: number }) {
   if (cantidad === 0) return null;
   return (
@@ -155,6 +180,21 @@ function Pendientes({ cantidad }: { readonly cantidad: number }) {
       <CloudOff aria-hidden="true" size={18} strokeWidth={TRAZO} />
       {cantidad === 1 ? '1 reporte pendiente de envío' : `${cantidad} reportes pendientes de envío`}
     </output>
+  );
+}
+
+/** El título del panel; plegado, dice cuántos incidentes esconde la lista (`cantidad` > 0). */
+function Titulo({ conGps, cantidad }: { readonly conGps: boolean; readonly cantidad: number }) {
+  return (
+    <h2 id="titulo-cerca" className="panel__titulo">
+      {conGps ? 'Cerca de ti' : 'En esta zona'}
+      {cantidad > 0 && (
+        <span className="panel__cuenta">
+          {' · '}
+          {cantidad} {cantidad === 1 ? 'incidente' : 'incidentes'}
+        </span>
+      )}
+    </h2>
   );
 }
 
@@ -223,7 +263,7 @@ function usarAsa() {
  * «Cerca de ti» dibujado como el diagrama de una línea: cada fila es una estación sobre el tramo de
  * su color, con la distancia y la vigencia alineadas a la derecha. Sin GPS no promete cercanía:
  * se titula «En esta zona» y mide desde el centro del mapa. Debajo, el botón de reportar con el
- * mismo peso que la lista.
+ * mismo peso que la lista. En escritorio la lista es más larga y la antigüedad queda a la vista.
  */
 export function PanelCerca({
   reportes,
@@ -236,8 +276,9 @@ export function PanelCerca({
 }: PropsPanel) {
   const abrirHoja = useEstado((s) => s.abrirHoja);
   const pendientes = useEstado((s) => s.pendientes);
+  const escritorio = usarEscritorio();
   const todas = cercanos(reportes, desde);
-  const filas = todas.slice(0, MAXIMO);
+  const filas = todas.slice(0, escritorio ? MAXIMO_EN_ESCRITORIO : MAXIMO_EN_TELEFONO);
   const resto = todas.length - filas.length;
   const conGps = origen === 'gps';
   const asa = usarAsa();
@@ -258,15 +299,7 @@ export function PanelCerca({
         <span className="panel__agarradera" aria-hidden="true" />
       </button>
       <div className="panel__cabecera">
-        <h2 id="titulo-cerca" className="panel__titulo">
-          {conGps ? 'Cerca de ti' : 'En esta zona'}
-          {asa.plegado && todas.length > 0 && (
-            <span className="panel__cuenta">
-              {' · '}
-              {todas.length} {todas.length === 1 ? 'incidente' : 'incidentes'}
-            </span>
-          )}
-        </h2>
+        <Titulo conGps={conGps} cantidad={asa.plegado ? todas.length : 0} />
         {!conGps && (
           <button
             type="button"
@@ -279,6 +312,7 @@ export function PanelCerca({
       </div>
 
       <div id="lista-cerca" className="panel__plegable">
+        {escritorio && <Antiguedad />}
         <OfertaDeInstalar />
         <Ocultos cantidad={ocultos} />
         <Diagrama

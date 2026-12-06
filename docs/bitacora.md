@@ -961,3 +961,29 @@ reales durante semanas, y ninguno se registra antes de medirlo.
 - El componente de mapa es el mismo en las dos vistas de la evaluación, así que el cambio de marcadores y de grupos les
   afecta por igual. Conviene que el ensayo general y el piloto usen ya esta versión, para no cambiar el instrumento a
   mitad del estudio.
+
+## [2026-12-06] — Mejora de interfaz: conexión tolerante, mapa que no parpadea, vigencia visible y panel de escritorio
+
+### Qué se hizo
+- **Estado de conexión sin falsas alarmas (HU-02).** Un corte del socket se muestra como «Conectando…» durante 90 s
+  mientras se reintenta; recién después pasa a «Sin conexión». Si el navegador avisa que se perdió la red (`offline`),
+  lo dice al instante, y al volver (`online`) pasa a «Conectando…».
+- **Marcadores que no se rearman.** El grupo del mapa ya no se vacía y se vuelve a llenar con cada evento: se quitan los
+  reportes que se fueron, se agregan los nuevos y solo cambia el icono de los que cambiaron (`features/mapa/marcadores.ts`).
+  Un reporte recién creado que llega en vivo entra una vez, escalando en 260 ms; no hay pulso ni halo, como pide
+  `DESIGN.md`, y con movimiento reducido no se anima. Ni la carga inicial ni la evaluación animan.
+- **Vigencia visible.** Un reporte en el último cuarto de su vigencia se dibuja al 60 %; una confirmación que la extiende
+  lo vuelve a dejar fresco. Se revisa cada minuto. En la evaluación (ADR-007) no se atenúa, porque sus instantáneas son
+  de otro instante.
+- **Oferta de instalar a su tiempo.** La línea «Instala la app.» ya no aparece en la primera visita: espera al primer
+  reporte aceptado o a una visita posterior (otra apertura tras 30 min).
+- **Panel de escritorio.** Desde 960 px el panel muestra hasta 8 estaciones en lugar de 4 y deja a la vista el selector
+  «Reportados en»; los tipos ya estaban a la vista en la leyenda. El reporte sigue tomando la ubicación del GPS (HU-01):
+  no se agregó tocar el mapa para ubicarlo.
+- La mejora de un mapa base más limpio quedó postergada.
+
+### Verificación
+- Vitest: 1498 pruebas en verde (las de integración se omiten sin Docker); la web suma pruebas de la gracia de conexión,
+  la sincronización de marcadores, la entrada animada, `porCaducar`, el conteo de visitas y el panel de escritorio.
+- Lint, tipos, dependency-cruiser y jscpd (1,06 %) en verde. JS inicial: 156,0 KB comprimido (límite 250 KB).
+- Revisión visual con la API simulada en 1280 × 800 y 390 × 844.

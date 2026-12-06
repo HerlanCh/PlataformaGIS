@@ -57,6 +57,8 @@ export function useEnviarCola() {
       if (ultimo.resultado.tipo === 'PENDIENTE') await programarSincronizacion();
     }
     if (resultados.some((r) => r.resultado.tipo !== 'PENDIENTE')) {
+      // Quien ya reportó conoce la app: recién entonces tiene sentido ofrecer instalarla.
+      useEstado.getState().marcarReporto();
       await consulta.invalidateQueries({ queryKey: ['reportes'] });
     }
     return resultados;

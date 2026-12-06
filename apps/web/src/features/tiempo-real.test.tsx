@@ -1,7 +1,11 @@
 import { QueryClient } from '@tanstack/react-query';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReportePublico } from '../domain/reportes.js';
-import { ConexionTiempoReal } from '../services/tiempo-real.js';
+import {
+  ConexionTiempoReal,
+  estadoTrasFallo,
+  GRACIA_DE_CONEXION_MS,
+} from '../services/tiempo-real.js';
 import { fusionarEvento } from './mapa/usarReportes.js';
 
 type Manejador = (dato?: unknown) => void;
@@ -104,9 +108,61 @@ describe('cliente de tiempo real (HU-02, escenario 2)', () => {
     conexion.cerrar();
 
     expect(oyentes.alEvento).toHaveBeenCalledWith({ id: 'e1' });
-    expect(oyentes.alEstado).toHaveBeenCalledWith('sin-conexion');
+    expect(oyentes.alEstado).toHaveBeenCalledWith('conectando');
     expect(oyentes.alPerderEventos).toHaveBeenCalledOnce();
     expect(socket.close).toHaveBeenCalled();
+  });
+});
+
+describe('estado de la conexión (HU-02)', () => {
+  const conRed = (valor: boolean) =>
+    Object.defineProperty(navigator, 'onLine', { configurable: true, value: valor });
+
+  afterEach(() => {
+    conRed(true);
+    vi.useRealTimers();
+  });
+
+  it('HU-02: con red, una API que no responde se dice «conectando» hasta que pasa la gracia', () => {
+    expect(estadoTrasFallo(true, 0, GRACIA_DE_CONEXION_MS - 1)).toBe('conectando');
+    expect(estadoTrasFallo(true, 0, GRACIA_DE_CONEXION_MS)).toBe('sin-conexion');
+    expect(estadoTrasFallo(false, 0, 0)).toBe('sin-conexion');
+  });
+
+  it('HU-02: mientras la API despierta dice «conectando»; si no despierta, «sin conexión»', () => {
+    vi.useFakeTimers();
+    const { oyentes } = conectar();
+
+    disparar('connect_error', new Error('xhr poll error'));
+    expect(oyentes.alEstado).toHaveBeenLastCalledWith('conectando');
+
+    vi.advanceTimersByTime(GRACIA_DE_CONEXION_MS);
+    disparar('connect_error', new Error('xhr poll error'));
+    expect(oyentes.alEstado).toHaveBeenLastCalledWith('sin-conexion');
+
+    disparar('connect');
+    disparar('disconnect');
+    expect(oyentes.alEstado).toHaveBeenLastCalledWith('conectando');
+  });
+
+  it('HU-02: sin red dice «sin conexión» enseguida y vuelve a «conectando» con la red', () => {
+    const { conexion, oyentes } = conectar();
+    conexion.conectar();
+
+    conRed(false);
+    disparar('connect_error', new Error('xhr poll error'));
+    expect(oyentes.alEstado).toHaveBeenLastCalledWith('sin-conexion');
+
+    conRed(true);
+    globalThis.dispatchEvent(new Event('online'));
+    expect(oyentes.alEstado).toHaveBeenLastCalledWith('conectando');
+    globalThis.dispatchEvent(new Event('offline'));
+    expect(oyentes.alEstado).toHaveBeenLastCalledWith('sin-conexion');
+
+    conexion.cerrar();
+    oyentes.alEstado.mockClear();
+    globalThis.dispatchEvent(new Event('online'));
+    expect(oyentes.alEstado).not.toHaveBeenCalled();
   });
 });
 

@@ -57,6 +57,8 @@ interface EstadoApp {
   readonly describiendo: string | null;
   /** La credencial del dispositivo tiene el rol MODERADOR (HU-12). */
   readonly esModerador: boolean;
+  /** Este navegador ya envió un reporte aceptado: se le puede ofrecer instalar la app. */
+  readonly yaReporto: boolean;
   fijarVentana(ventana: Caja): void;
   fijarPosicion(posicion: Punto): void;
   fijarConexion(conexion: EstadoDeConexion): void;
@@ -90,9 +92,19 @@ interface EstadoApp {
   abrirDescripcion(idReporte: string): void;
   fijarModerador(esModerador: boolean): void;
   cerrarDescripcion(): void;
+  marcarReporto(): void;
 }
 
 const CLAVE_FILTROS = 'alerta-lp:filtros';
+const CLAVE_REPORTO = 'alerta-lp:reporto';
+
+function leerReporto(): boolean {
+  try {
+    return localStorage.getItem(CLAVE_REPORTO) === 'si';
+  } catch {
+    return false;
+  }
+}
 
 /** Filtros recordados en este navegador. Si el almacenamiento falla, se empieza sin filtros. */
 function filtrosGuardados(): Filtros {
@@ -136,6 +148,7 @@ export const useEstado = create<EstadoApp>((set) => ({
   destino: null,
   describiendo: null,
   esModerador: false,
+  yaReporto: leerReporto(),
   fijarVentana: (ventana) => set({ ventana }),
   // Con una posición nueva, un aviso viejo de «no pudimos obtener tu ubicación» ya no es cierto.
   fijarPosicion: (posicion) =>
@@ -203,4 +216,12 @@ export const useEstado = create<EstadoApp>((set) => ({
   abrirDescripcion: (describiendo) => set({ describiendo, aviso: null }),
   cerrarDescripcion: () => set({ describiendo: null }),
   fijarModerador: (esModerador) => set({ esModerador }),
+  marcarReporto: () => {
+    try {
+      localStorage.setItem(CLAVE_REPORTO, 'si');
+    } catch {
+      // Sin almacenamiento se recuerda solo en esta visita.
+    }
+    set({ yaReporto: true });
+  },
 }));

@@ -3,17 +3,12 @@ import 'leaflet.markercluster';
 import { LocateFixed } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
-import { categoriaDe } from '../../domain/categorias.js';
-import { nombreDeFuente } from '../../domain/fuentes.js';
 import { AREA_DE_SERVICIO, CENTRO_LA_PAZ, ZOOM_INICIAL } from '../../domain/geo.js';
 import type { Caja } from '../../domain/geo.js';
-import { vigenciaDe } from '../../domain/reportes.js';
 import type { ReportePublico } from '../../domain/reportes.js';
 import { useEstado } from '../../estado.js';
 import type { Zona } from '../../services/zonas.js';
-import { estacionSvg } from '../../ui/Estacion.js';
 import { TRAZO } from '../../ui/iconos.js';
-import { contarPorLinea, transbordoHtml } from '../../ui/Transbordo.js';
 import { BarraDeCalor, HerramientasDelMapa } from '../calor/ControlesDeCalor.js';
 import type { CeldaDeCalor } from '../calor/usarMapaDeCalor.js';
 import { leerPosicion } from '../reporte/usarReportar.js';
@@ -24,6 +19,8 @@ import {
   useEnfoque,
   useZonaEnEdicion,
 } from './capas.js';
+import { iconoDeGrupo, useMarcadores, ZOOM_SIN_GRUPOS } from './marcadores.js';
+import type { ModoDeEvaluacion } from './marcadores.js';
 
 /** Espera tras el último movimiento antes de pedir la ventana nueva. */
 const ESPERA_MS = 300;
@@ -38,68 +35,6 @@ const cajaDe = (mapa: L.Map): Caja => {
   };
 };
 
-/** Lado de la estación en el mapa y de su área táctil, que la rodea sin verse. */
-const TAMANO_DE_ESTACION = 32;
-const AREA_DE_TOQUE = 44;
-
-/** A partir de este zoom (nivel de calle) cada reporte se ve suelto, sin agrupar. */
-const ZOOM_SIN_GRUPOS = 17;
-
-// Hay pocas combinaciones de categoría, estado, fuente y marca: cada icono se crea una sola vez y
-// lo comparten todos los marcadores iguales.
-const iconos = new Map<string, L.DivIcon>();
-
-const iconoDe = (reporte: ReportePublico, marcado = false): L.DivIcon => {
-  const estado = reporte.estado === 'CONFIRMADO' ? 'CONFIRMADO' : 'ACTIVO';
-  const oficial = reporte.fuenteOficial !== null;
-  const clave = [reporte.codigoCategoria, estado, oficial, marcado].join('|');
-  let icono = iconos.get(clave);
-  if (!icono) {
-    icono = L.divIcon({
-      // Un incidente de fuente oficial lleva un marco de tinta (HU-13); uno marcado en la tarea de
-      // evaluación, una insignia con un visto (ADR-007).
-      className: [
-        'marcador',
-        oficial ? 'marcador--oficial' : '',
-        marcado ? 'marcador--marcado' : '',
-      ]
-        .filter(Boolean)
-        .join(' '),
-      html: estacionSvg(
-        categoriaDe(reporte.codigoCategoria).color,
-        estado,
-        TAMANO_DE_ESTACION,
-        reporte.codigoCategoria,
-      ),
-      iconSize: [AREA_DE_TOQUE, AREA_DE_TOQUE],
-      iconAnchor: [AREA_DE_TOQUE / 2, AREA_DE_TOQUE / 2],
-    });
-    iconos.set(clave, icono);
-  }
-  return icono;
-};
-
-/** Categoría de cada marcador, para contar las líneas de un grupo. */
-const categoriaDelMarcador = new WeakMap<L.Marker, string>();
-
-/** Un grupo se dibuja como una estación de transbordo con un tramo de cada línea que reúne. */
-const iconoDeGrupo = (grupo: L.MarkerCluster) => {
-  const codigos = grupo
-    .getAllChildMarkers()
-    .map((marcador) => categoriaDelMarcador.get(marcador) ?? '');
-  const { html, tamano } = transbordoHtml(contarPorLinea(codigos));
-  return L.divIcon({ className: 'transbordo', html, iconSize: [tamano, tamano] });
-};
-
-const etiquetaDe = (reporte: ReportePublico): string => {
-  const categoria = categoriaDe(reporte.codigoCategoria);
-  const estado = reporte.estado === 'CONFIRMADO' ? 'confirmado' : 'activo';
-  const fuente = reporte.fuenteOficial
-    ? `, fuente oficial: ${nombreDeFuente(reporte.fuenteOficial)}`
-    : '';
-  return `${categoria.corto}, ${estado}${fuente}, vigente hasta ${vigenciaDe(reporte.caducaEn)}`;
-};
-
 /** Estado de la consulta del mapa de calor, para la barra del historial. */
 export interface Calor {
   readonly celdas: readonly CeldaDeCalor[] | null;
@@ -107,17 +42,7 @@ export interface Calor {
   readonly fallo: boolean;
 }
 
-/**
- * Modo de evaluación (ADR-007): el mismo mapa, con la zona de una instantánea fija, sin sus
- * herramientas y con el toque de cada punto en manos de quien lo usa.
- */
-export interface ModoDeEvaluacion {
-  readonly caja: Caja;
-  readonly alTocar: (id: string) => void;
-  readonly marcados?: ReadonlySet<string>;
-  /** Texto accesible de cada punto; en la vista base no hay vigencia que anunciar. */
-  readonly etiquetar?: (reporte: ReportePublico) => string;
-}
+export type { ModoDeEvaluacion } from './marcadores.js';
 
 interface PropsMapa {
   readonly reportes: readonly ReportePublico[];
@@ -194,7 +119,6 @@ export function Mapa({ reportes, calor, zonas, evaluacion, children }: PropsMapa
   const contenedor = useRef<HTMLDivElement>(null);
   const evaluacionRef = useRef(evaluacion);
   evaluacionRef.current = evaluacion;
-  const marcadoresRef = useRef(new Map<string, { marcador: L.Marker; reporte: ReportePublico }>());
   const mapaRef = useRef<L.Map | null>(null);
   const grupoRef = useRef<L.MarkerClusterGroup | null>(null);
   const yoRef = useRef<L.CircleMarker | null>(null);
@@ -250,38 +174,7 @@ export function Mapa({ reportes, calor, zonas, evaluacion, children }: PropsMapa
     };
   }, []);
 
-  useEffect(() => {
-    const grupo = grupoRef.current;
-    if (!grupo) return;
-    grupo.clearLayers();
-    const marcadores = marcadoresRef.current;
-    marcadores.clear();
-    const etiquetar = evaluacionRef.current?.etiquetar ?? etiquetaDe;
-    const tocar = (id: string) => {
-      const modo = evaluacionRef.current;
-      if (modo) modo.alTocar(id);
-      else useEstado.getState().abrirDetalle(id);
-    };
-    for (const r of reportes) {
-      const marcador = L.marker([r.publicLocation.latitud, r.publicLocation.longitud], {
-        icon: iconoDe(r, evaluacionRef.current?.marcados?.has(r.id)),
-        title: etiquetar(r),
-        alt: etiquetar(r),
-        keyboard: true,
-      }).on('click', () => tocar(r.id));
-      categoriaDelMarcador.set(marcador, r.codigoCategoria);
-      marcadores.set(r.id, { marcador, reporte: r });
-    }
-    grupo.addLayers([...marcadores.values()].map((m) => m.marcador));
-  }, [reportes]);
-
-  // Marcar en la tarea cambia solo el icono: el grupo no se rearma ni se cierra el abanico.
-  const marcados = evaluacion?.marcados;
-  useEffect(() => {
-    for (const [id, { marcador, reporte }] of marcadoresRef.current) {
-      marcador.setIcon(iconoDe(reporte, marcados?.has(id)));
-    }
-  }, [marcados]);
+  useMarcadores(grupoRef, reportes, evaluacion);
 
   useCapaDeCalor(mapaRef, grupoRef, calor.celdas, conCalor && !evaluacion);
   useCapaDeZonas(mapaRef, zonas);

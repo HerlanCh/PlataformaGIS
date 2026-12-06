@@ -96,3 +96,18 @@ export function enlaceAlReporte(idReporte: string, punto: Punto): string {
   });
   return `/?${parametros.toString()}`;
 }
+
+/** Cuando queda esta fracción de su vigencia o menos, el reporte está por caducar. */
+export const FRACCION_POR_CADUCAR = 0.25;
+
+/**
+ * Si al reporte le queda el último cuarto de su vigencia. Se mide desde su creación hasta su
+ * caducidad actual: una confirmación que la extiende lo vuelve a dejar fresco.
+ */
+export function porCaducar(reporte: ReportePublico, ahoraMs: number): boolean {
+  const creado = Date.parse(reporte.creadoEn);
+  const caduca = Date.parse(reporte.caducaEn);
+  const total = caduca - creado;
+  if (!(total > 0)) return false;
+  return (caduca - ahoraMs) / total <= FRACCION_POR_CADUCAR;
+}

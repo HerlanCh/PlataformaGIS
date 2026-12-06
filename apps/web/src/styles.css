@@ -300,6 +300,26 @@ button {
     center / 12px no-repeat;
 }
 
+/*
+ * En el último cuarto de su vigencia la estación pierde tinta. Al 60 % el anillo de tinta sigue
+ * por encima de 3:1 sobre el mapa gris (WCAG 1.4.11) y el pictograma se sigue leyendo.
+ */
+.marcador--por-caducar svg {
+  opacity: 0.6;
+}
+
+/* Un reporte que llega en vivo entra una vez; nunca late (la regla del punto plano). */
+.marcador--nuevo svg {
+  animation: estacion-entra var(--medio) var(--salida);
+}
+
+@keyframes estacion-entra {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+
 /* Incidente de fuente oficial (HU-13): la estación va dentro de un marco de tinta. */
 .marcador--oficial svg {
   border-radius: 6px;
@@ -448,6 +468,10 @@ button {
 @media (min-width: 960px) {
   .panel__asa {
     display: none;
+  }
+
+  .panel__filtros {
+    padding: 0 var(--e-4) var(--e-3);
   }
 
   .panel__cabecera {

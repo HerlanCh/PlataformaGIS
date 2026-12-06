@@ -16,13 +16,42 @@ export interface OyentesTiempoReal {
 
 export type ObtenerToken = (opciones?: { forzar?: boolean }) => Promise<string>;
 
+/**
+ * Cuánto se sigue diciendo «Conectando…» mientras la API no responde y el dispositivo tiene red:
+ * lo que tarda en despertar un servicio gratuito dormido. Pasado ese tiempo, «Sin conexión».
+ */
+export const GRACIA_DE_CONEXION_MS = 90_000;
+
+/**
+ * Estado tras un intento fallido. Sin red es «sin conexión» enseguida; con red, la API puede estar
+ * despertando y se dice «conectando» hasta que se agota la gracia.
+ */
+export function estadoTrasFallo(
+  conRed: boolean,
+  fallandoDesdeMs: number,
+  ahoraMs: number,
+): EstadoDeConexion {
+  if (!conRed) return 'sin-conexion';
+  return ahoraMs - fallandoDesdeMs < GRACIA_DE_CONEXION_MS ? 'conectando' : 'sin-conexion';
+}
+
 export class ConexionTiempoReal {
   private readonly socket: Socket;
   private bbox: string | null = null;
   private forzarToken = false;
   private primeraConexion = true;
+  /** Desde cuándo fallan los intentos seguidos; `null` mientras está conectada. */
+  private fallandoDesde: number | null = null;
+  private readonly oyentes: OyentesTiempoReal;
+  private readonly alPerderLaRed = () => this.oyentes.alEstado('sin-conexion');
+  private readonly alVolverLaRed = () => {
+    if (this.socket.connected) return;
+    this.fallandoDesde = Date.now();
+    this.oyentes.alEstado('conectando');
+  };
 
   constructor(urlApi: string, obtenerToken: ObtenerToken, oyentes: OyentesTiempoReal) {
+    this.oyentes = oyentes;
     this.socket = io(urlApi, {
       transports: ['websocket'],
       autoConnect: false,
@@ -38,20 +67,23 @@ export class ConexionTiempoReal {
     });
 
     this.socket.on('connect', () => {
+      this.fallandoDesde = null;
       oyentes.alEstado('en-vivo');
       if (this.bbox) void this.enviarVentana();
       if (!this.primeraConexion && !this.socket.recovered) oyentes.alPerderEventos();
       this.primeraConexion = false;
     });
-    this.socket.on('disconnect', () => oyentes.alEstado('sin-conexion'));
+    this.socket.on('disconnect', () => this.alFallar());
     this.socket.on('connect_error', (error: Error) => {
       if (error.message.startsWith('TOKEN_')) this.forzarToken = true;
-      oyentes.alEstado('sin-conexion');
+      this.alFallar();
     });
     this.socket.on('evento', (evento: EventoPublico) => oyentes.alEvento(evento));
   }
 
   conectar(): void {
+    globalThis.addEventListener('offline', this.alPerderLaRed);
+    globalThis.addEventListener('online', this.alVolverLaRed);
     this.socket.connect();
   }
 
@@ -62,7 +94,15 @@ export class ConexionTiempoReal {
   }
 
   cerrar(): void {
+    globalThis.removeEventListener('offline', this.alPerderLaRed);
+    globalThis.removeEventListener('online', this.alVolverLaRed);
     this.socket.close();
+  }
+
+  private alFallar(): void {
+    const ahora = Date.now();
+    this.fallandoDesde ??= ahora;
+    this.oyentes.alEstado(estadoTrasFallo(navigator.onLine, this.fallandoDesde, ahora));
   }
 
   private async enviarVentana(): Promise<void> {

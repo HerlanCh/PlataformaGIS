@@ -10,7 +10,7 @@ import {
   leerCoordenadas,
 } from './geo.js';
 import { nombreDeFuente } from './fuentes.js';
-import { aplicarEvento, horaDe, vigenciaDe } from './reportes.js';
+import { aplicarEvento, horaDe, porCaducar, vigenciaDe } from './reportes.js';
 import type { EventoPublico, ReportePublico } from './reportes.js';
 
 const ventana = {
@@ -188,5 +188,20 @@ describe('aplicarEvento (HU-02: el mapa se actualiza en vivo)', () => {
     expect(vigenciaDe('2026-10-18T22:40:00.000Z', ahora)).toBe('18:40');
     expect(vigenciaDe('2026-10-19T13:10:00.000Z', ahora)).toBe('mañana 09:10');
     expect(vigenciaDe('2026-10-20T13:10:00.000Z', ahora)).toBe('20/10 09:10');
+  });
+
+  it('HU-02: un reporte está por caducar en el último cuarto de su vigencia', () => {
+    const r = reporte('a', {
+      creadoEn: '2026-10-18T12:00:00.000Z',
+      caducaEn: '2026-10-18T14:00:00.000Z',
+    });
+
+    expect(porCaducar(r, Date.parse('2026-10-18T13:29:00.000Z'))).toBe(false);
+    expect(porCaducar(r, Date.parse('2026-10-18T13:30:00.000Z'))).toBe(true);
+    // Una confirmación que extiende la vigencia lo vuelve a dejar fresco.
+    const extendido = { ...r, caducaEn: '2026-10-18T16:00:00.000Z' };
+    expect(porCaducar(extendido, Date.parse('2026-10-18T13:30:00.000Z'))).toBe(false);
+    // Fechas incoherentes no lo atenúan.
+    expect(porCaducar({ ...r, caducaEn: r.creadoEn }, Date.parse(r.creadoEn))).toBe(false);
   });
 });
