@@ -1,3 +1,10 @@
+# [2.25.0](https://github.com/HerlanCh/PlataformaGIS/compare/v2.24.1...v2.25.0) (2026-12-06)
+
+
+### Features
+
+* **web:** marcadores con pictograma, leyenda que filtra y deshacer al reportar ([753b6b3](https://github.com/HerlanCh/PlataformaGIS/commit/753b6b39376b3c81917b35303eb8da6a8c112092))
+
 ## [2.24.1](https://github.com/HerlanCh/PlataformaGIS/compare/v2.24.0...v2.24.1) (2026-12-02)
 
 
