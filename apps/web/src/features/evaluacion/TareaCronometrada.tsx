@@ -1,4 +1,4 @@
-import { Play, UserPlus } from 'lucide-react';
+import { Circle, CircleCheck, Clock, Play, TriangleAlert, UserPlus } from 'lucide-react';
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { categoriaDe } from '../../domain/categorias.js';
@@ -8,7 +8,14 @@ import { TRAZO } from '../../ui/iconos.js';
 import { Segmentado } from '../../ui/Segmentado.js';
 import { Mapa } from '../mapa/Mapa.js';
 import { minutosYSegundos } from './textos.js';
-import { CLAVES, useOperacion, useSesiones } from './usarEvaluacion.js';
+import {
+  CLAVES,
+  ESCENARIOS,
+  useInstantaneas,
+  useOperacion,
+  useSesiones,
+} from './usarEvaluacion.js';
+import type { PropsHerramienta } from './usarEvaluacion.js';
 
 const SIN_CALOR = { celdas: null, cargando: false, fallo: false } as const;
 type Eleccion = 'azar' | 1 | 2 | 3 | 4;
@@ -109,9 +116,24 @@ export function TareaEnPantalla({ tarea, alTerminar, terminando }: PropsEnCurso)
   );
 }
 
-function estadoDe(t: Tarea): string {
-  if (t.terminadaEn) return t.agotada ? 'terminada (tiempo agotado)' : 'terminada';
-  return t.iniciadaEn ? 'en curso' : 'pendiente';
+function EstadoDeTarea({ tarea }: { readonly tarea: Tarea }) {
+  if (tarea.terminadaEn) {
+    const duracion = tarea.duracionMs === null ? '' : ` · ${minutosYSegundos(tarea.duracionMs)}`;
+    const marcados = tarea.marcas.length === 1 ? '1 marcado' : `${tarea.marcas.length} marcados`;
+    return (
+      <li className="sesion__tarea" data-estado="terminada">
+        <CircleCheck aria-hidden="true" size={18} strokeWidth={TRAZO} />
+        {`Tarea ${tarea.orden}: ${tarea.agotada ? 'terminada (tiempo agotado)' : 'terminada'} · ${marcados}${duracion}`}
+      </li>
+    );
+  }
+  const Icono = tarea.iniciadaEn ? Clock : Circle;
+  return (
+    <li className="sesion__tarea">
+      <Icono aria-hidden="true" size={18} strokeWidth={TRAZO} />
+      {`Tarea ${tarea.orden}: ${tarea.iniciadaEn ? 'en curso' : 'pendiente'}`}
+    </li>
+  );
 }
 
 interface PropsSesion {
@@ -124,21 +146,25 @@ function FilaDeSesion({ sesion, alEmpezar, empezando }: PropsSesion) {
   const siguiente = sesion.tareas.find((t) => !t.iniciadaEn);
   // La tarea 2 solo empieza cuando la 1 terminó.
   const anteriorTerminada = siguiente?.orden === 1 || Boolean(sesion.tareas[0]?.terminadaEn);
+  const completa = sesion.tareas.every((t) => t.terminadaEn);
   return (
-    <li className="evaluacion__fila">
-      <strong>
-        {sesion.codigoParticipante} · secuencia {sesion.secuencia}
-      </strong>
-      {sesion.tareas.map((t) => (
-        <span key={t.id}>
-          Tarea {t.orden}: {estadoDe(t)}
-          {t.terminadaEn && ` · ${t.marcas.length} marcados`}
+    <li className="sesion" data-completa={completa || undefined}>
+      <div className="sesion__cabecera">
+        <h3 className="sesion__codigo">{sesion.codigoParticipante}</h3>
+        <span className="sesion__secuencia">
+          Secuencia {sesion.secuencia}
+          {completa && ' · completa'}
         </span>
-      ))}
+      </div>
+      <ul className="sesion__tareas">
+        {sesion.tareas.map((t) => (
+          <EstadoDeTarea key={t.id} tarea={t} />
+        ))}
+      </ul>
       {siguiente && anteriorTerminada && (
         <button
           type="button"
-          className="boton-texto boton-texto--chico"
+          className="boton-texto boton-texto--tinta"
           disabled={empezando}
           onClick={() => alEmpezar(siguiente.id)}
         >
@@ -153,7 +179,7 @@ function FilaDeSesion({ sesion, alEmpezar, empezando }: PropsSesion) {
 function FormularioDeSesion() {
   const [codigo, setCodigo] = useState('');
   const [secuencia, setSecuencia] = useState<Eleccion>('azar');
-  const idCodigo = useId();
+  const ids = { codigo: useId(), ayuda: useId() };
   const crear = useOperacion(
     (api, e: { codigo: string; secuencia: Eleccion }) =>
       api.crearSesion(e.codigo, e.secuencia === 'azar' ? null : e.secuencia),
@@ -161,6 +187,8 @@ function FormularioDeSesion() {
     [CLAVES.sesiones],
   );
   const valido = /^P\d{2,3}$/i.test(codigo.trim());
+  // Se avisa del formato cuando ya hay algo escrito, no antes.
+  const invalido = codigo.trim() !== '' && !valido;
   const enviar = (e: FormEvent) => {
     e.preventDefault();
     if (valido)
@@ -170,19 +198,30 @@ function FormularioDeSesion() {
       );
   };
   return (
-    <form className="evaluacion__formulario" onSubmit={enviar}>
+    <form className="evaluacion__formulario evaluacion__seccion" onSubmit={enviar}>
       <h2 className="evaluacion__subtitulo">Nueva sesión</h2>
-      <label htmlFor={idCodigo} className="caso__etiqueta">
-        Código del participante (P y dos o tres dígitos, nunca un nombre)
-      </label>
-      <input
-        id={idCodigo}
-        className="campo"
-        value={codigo}
-        placeholder="P07"
-        maxLength={4}
-        onChange={(e) => setCodigo(e.target.value)}
-      />
+      <div className="evaluacion__campo">
+        <label htmlFor={ids.codigo} className="caso__etiqueta">
+          Código del participante
+        </label>
+        <input
+          id={ids.codigo}
+          className="campo evaluacion__codigo"
+          value={codigo}
+          placeholder="P07"
+          maxLength={4}
+          autoCapitalize="characters"
+          autoComplete="off"
+          aria-invalid={invalido}
+          aria-describedby={ids.ayuda}
+          onChange={(e) => setCodigo(e.target.value)}
+        />
+        <p id={ids.ayuda} className="evaluacion__ayuda">
+          {invalido
+            ? 'Usa P y dos o tres dígitos, como P07.'
+            : 'P y dos o tres dígitos. Nunca un nombre.'}
+        </p>
+      </div>
       <Segmentado
         etiqueta="Secuencia"
         opciones={SECUENCIAS}
@@ -201,11 +240,43 @@ function FormularioDeSesion() {
   );
 }
 
+/** Primero las sesiones con alguna tarea por aplicar; las completas, al final. */
+const porAtender = (sesiones: readonly Sesion[]): Sesion[] =>
+  sesiones.toSorted(
+    (a, b) =>
+      Number(a.tareas.every((t) => t.terminadaEn)) - Number(b.tareas.every((t) => t.terminadaEn)),
+  );
+
+/** Sin la clave de E1 y E2 la API no abre sesiones: se avisa antes de intentarlo. */
+function FaltaClave({ alIr }: PropsHerramienta) {
+  const instantaneas = useInstantaneas().data?.instantaneas;
+  if (!instantaneas) return null;
+  const faltan = ESCENARIOS.filter(
+    (n) => !instantaneas.some((i) => i.nombre === n && i.clave.length > 0),
+  );
+  if (faltan.length === 0) return null;
+  return (
+    <div className="evaluacion__nota" role="note">
+      <TriangleAlert aria-hidden="true" size={20} strokeWidth={TRAZO} />
+      <div>
+        <p>Antes de las sesiones hay que fijar la clave de {faltan.join(' y ')}.</p>
+        <button
+          type="button"
+          className="boton-texto boton-texto--chico"
+          onClick={() => alIr('instantaneas')}
+        >
+          Ir a Congelar
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /**
  * La tarea cronometrada en el dispositivo del investigador: abrir la sesión de un participante y
  * aplicar sus dos tareas, en el orden de su secuencia.
  */
-export function TareaCronometrada() {
+export function TareaCronometrada({ alIr }: PropsHerramienta) {
   const sesiones = useSesiones();
   const [enCurso, setEnCurso] = useState<TareaEnCurso | null>(null);
   const empezar = useOperacion((api, idTarea: string) => api.iniciarTarea(idTarea), {
@@ -234,23 +305,31 @@ export function TareaCronometrada() {
   }
   return (
     <>
-      <p className="pagina__ayuda evaluacion__indicacion">
-        Indicación al participante: «Toca cada incidente vigente distinto que veas en el mapa. Si un
-        mismo incidente aparece varias veces, márcalo una sola vez. Tienes 3 minutos».
-      </p>
+      <FaltaClave alIr={alIr} />
+      <figure className="guion">
+        <figcaption className="guion__titulo">Léele al participante antes de empezar</figcaption>
+        <blockquote className="guion__texto">
+          «Toca cada incidente vigente distinto que veas en el mapa. Si un mismo incidente aparece
+          varias veces, márcalo una sola vez. Tienes 3 minutos».
+        </blockquote>
+      </figure>
       <FormularioDeSesion />
       <h2 className="evaluacion__subtitulo">Sesiones</h2>
       {sesiones.isPending && <p className="pagina__ayuda">Cargando…</p>}
       {sesiones.isError && <p className="pagina__ayuda">No pudimos cargar las sesiones.</p>}
+      {sesiones.data?.length === 0 && (
+        <p className="pagina__ayuda">Aún no hay sesiones: abre la primera con el código.</p>
+      )}
       <ul className="evaluacion__lista">
-        {sesiones.data?.map((s) => (
-          <FilaDeSesion
-            key={s.id}
-            sesion={s}
-            empezando={empezar.isPending}
-            alEmpezar={(idTarea) => empezar.mutate(idTarea, { onSuccess: setEnCurso })}
-          />
-        ))}
+        {sesiones.data &&
+          porAtender(sesiones.data).map((s) => (
+            <FilaDeSesion
+              key={s.id}
+              sesion={s}
+              empezando={empezar.isPending}
+              alEmpezar={(idTarea) => empezar.mutate(idTarea, { onSuccess: setEnCurso })}
+            />
+          ))}
       </ul>
     </>
   );

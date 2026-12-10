@@ -8,7 +8,8 @@ interface Opcion<T extends string | number> {
 interface PropsSegmentado<T extends string | number> {
   readonly etiqueta: string;
   readonly opciones: readonly Opcion<T>[];
-  readonly valor: T;
+  /** `null`: ninguna elegida todavía (cuando no debe haber una respuesta por defecto). */
+  readonly valor: T | null;
   readonly alCambiar: (valor: T) => void;
 }
 

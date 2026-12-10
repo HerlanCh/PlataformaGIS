@@ -50,7 +50,16 @@ function api(rol: 'CIUDADANO' | 'MODERADOR', rutas: Record<string, () => Respons
       });
     }
     const ruta = Object.keys(rutas).find((r) => new URL(solicitud.url).pathname.endsWith(r));
-    return ruta ? rutas[ruta]!() : json({ instantaneas: [], sesiones: [], verificaciones: [] });
+    return ruta
+      ? rutas[ruta]!()
+      : json({
+          instantaneas: [],
+          avisos: [],
+          sesiones: [],
+          verificaciones: [],
+          envios: [],
+          etiquetas: [],
+        });
   });
   vi.stubGlobal('fetch', pedir);
   return pedir;
@@ -65,6 +74,7 @@ beforeEach(() => {
   globalThis.indexedDB = new IDBFactory();
   reiniciarAlmacen();
   pedidos.length = 0;
+  localStorage.clear();
   useEstado.setState({ aviso: null, ventana: null });
 });
 
@@ -106,10 +116,14 @@ describe('pantalla de evaluación (HU-14)', () => {
         }),
     });
     const { container } = montar(<PantallaDeEvaluacion />);
+    fireEvent.click(await screen.findByLabelText('Congelar'));
 
-    expect(await screen.findByText('3 en la vista procesada · 7 en la base')).toBeTruthy();
+    expect(await screen.findByText('3 puntos')).toBeTruthy();
+    expect(screen.getByText('7 puntos')).toBeTruthy();
     expect(screen.getByText('Falta congelar E2.')).toBeTruthy();
-    expect(screen.getByText('Sin clave todavía.')).toBeTruthy();
+    expect(screen.getByText('Sin fijar')).toBeTruthy();
+    // E1 ya está congelada: el formulario propone el escenario que falta.
+    expect((screen.getByLabelText('Nombre') as HTMLInputElement).value).toBe('E2');
     fireEvent.change(screen.getByLabelText('Centro de la zona (latitud, longitud)'), {
       target: { value: '-16.5, -68.15' },
     });
@@ -118,7 +132,7 @@ describe('pantalla de evaluación (HU-14)', () => {
     await waitFor(() => expect(pedidoDe('POST') !== undefined).toBe(true));
     const cuerpo = await pedidoDe('POST')!.json();
     expect(cuerpo).toMatchObject({
-      nombre: 'E1',
+      nombre: 'E2',
       bbox: bboxDe(cajaAlrededor({ latitud: -16.5, longitud: -68.15 }, 1000)),
     });
     expect(Number.isNaN(Date.parse(cuerpo.instante))).toBe(false);
@@ -128,7 +142,7 @@ describe('pantalla de evaluación (HU-14)', () => {
   it('HU-14: abre la sesión con un código anónimo y su secuencia', async () => {
     api('MODERADOR', { '/v1/evaluacion/sesiones': () => json({ sesiones: [] }) });
     const { container } = montar(<PantallaDeEvaluacion />);
-    fireEvent.click(await screen.findByLabelText('Tarea'));
+    fireEvent.click(await screen.findByLabelText('Sesiones'));
 
     const abrir = screen.getByRole('button', { name: 'Abrir sesión' }) as HTMLButtonElement;
     fireEvent.change(screen.getByLabelText(/Código del participante/), {
@@ -149,7 +163,7 @@ describe('pantalla de evaluación (HU-14)', () => {
   it('HU-14: una secuencia elegida a mano se envía tal cual', async () => {
     api('MODERADOR', { '/v1/evaluacion/sesiones': () => json({ sesiones: [] }) });
     montar(<PantallaDeEvaluacion />);
-    fireEvent.click(await screen.findByLabelText('Tarea'));
+    fireEvent.click(await screen.findByLabelText('Sesiones'));
 
     fireEvent.change(screen.getByLabelText(/Código del participante/), {
       target: { value: 'P08' },
@@ -205,6 +219,7 @@ describe('pantalla de evaluación (HU-14)', () => {
       [`/v1/evaluacion/instantaneas/${ID}/clave`]: () => json({}),
     });
     const { container } = montar(<PantallaDeEvaluacion />);
+    fireEvent.click(await screen.findByLabelText('Congelar'));
 
     fireEvent.click(await screen.findByRole('button', { name: 'Fijar clave' }));
     // Solo el incidente del consenso dentro de la zona: el envío e2 está fuera.
@@ -268,6 +283,10 @@ describe('pantalla de evaluación (HU-14)', () => {
     fireEvent.click(await screen.findByLabelText('Verificar'));
     fireEvent.click(screen.getByRole('button', { name: 'Sortear alertas de esos días' }));
 
+    // Sin respuesta por defecto: hasta elegir qué fue no se puede guardar.
+    expect(await screen.findByText(/0 de 1 verificados/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull();
+    fireEvent.click(screen.getByLabelText('Real'));
     fireEvent.change(await screen.findByLabelText(/Cuándo dejó de ser cierto/), {
       target: { value: '2026-11-20T15:30' },
     });
@@ -329,7 +348,7 @@ describe('recorrido de una sesión (HU-14)', () => {
       },
     });
     montar(<PantallaDeEvaluacion />);
-    fireEvent.click(await screen.findByLabelText('Tarea'));
+    fireEvent.click(await screen.findByLabelText('Sesiones'));
 
     fireEvent.click(await screen.findByRole('button', { name: 'Empezar tarea 1' }));
     expect(await screen.findByText('Tarea 1 de 2')).toBeTruthy();

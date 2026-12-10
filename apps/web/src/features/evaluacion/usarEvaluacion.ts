@@ -27,6 +27,28 @@ export function useSesiones() {
   return useQuery({ queryKey: CLAVES.sesiones, queryFn: () => api.sesiones() });
 }
 
+export function useVerificaciones() {
+  const api = usarCliente();
+  return useQuery({ queryKey: CLAVES.verificaciones, queryFn: () => api.verificaciones() });
+}
+
+/** Metas del protocolo (perfil v5): participantes de H1a y reportes verificados de H1c. */
+export const METAS = { participantes: 20, verificados: 40 } as const;
+
+/** Los escenarios de la tarea; cada uno necesita su clave antes de las sesiones. */
+export const ESCENARIOS = ['E1', 'E2'] as const;
+
+/**
+ * Las herramientas de la pantalla, en el orden del protocolo: etiquetar, congelar los escenarios
+ * con su clave y aplicar las sesiones; la verificación corre aparte, cada semana.
+ */
+export type Herramienta = 'etiquetado' | 'instantaneas' | 'tarea' | 'verificacion';
+
+/** Lo que recibe cada herramienta: cómo pasar a otra (los avisos llevan a donde se resuelven). */
+export interface PropsHerramienta {
+  readonly alIr: (herramienta: Herramienta) => void;
+}
+
 /**
  * Una operación que cambia algo: avisa el éxito o el error y, al terminar, vuelve a pedir lo que
  * pudo cambiar.
