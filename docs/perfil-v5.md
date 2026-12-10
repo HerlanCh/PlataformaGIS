@@ -1,7 +1,8 @@
 # Perfil de grado v5: extracto para la plataforma
 
-> **Fuente:** perfil de grado v5, *Alerta temprana de incidentes urbanos: plataforma web geoespacial con verificación
-> comunitaria en La Paz y El Alto* (Taller de Graduación I, Carrera de Informática, UMSA, 2026). El documento completo
+> **Fuente:** perfil de tesis de grado v5, *Plataforma web geoespacial para el procesamiento comunitario de reportes
+> vecinales y su efecto en la calidad de la información sobre incidentes urbanos en La Paz y El Alto* (Taller de
+> Graduación I, Carrera de Informática, UMSA, 2026), con las correcciones del tutor de diciembre de 2026. El documento completo
 > es un Word que no se versiona (`Tesis_*.docx`, en `.gitignore`). Este extracto copia sin cambios las secciones que
 > usan la plataforma, los instrumentos (ADR-007) y los documentos del piloto. Si el perfil cambia, se actualiza aquí y
 > se revisa lo que lo cita.
@@ -10,7 +11,7 @@
 
 **Pregunta general.** ¿En qué medida el procesamiento comunitario y geoespacial de los reportes (verificación
 ponderada, deduplicación espacial y caducidad por tipo) mejora la calidad de la información sobre incidentes urbanos en
-La Paz y El Alto frente a su presentación sin procesar, y a qué costo?
+La Paz y El Alto frente a su presentación sin procesar, considerando los errores que introduce cada mecanismo?
 
 **Preguntas específicas.**
 
@@ -25,8 +26,8 @@ La Paz y El Alto frente a su presentación sin procesar, y a qué costo?
 ## 4. Objetivos
 
 **General.** Desarrollar una plataforma web geoespacial que procese los reportes vecinales de incidentes urbanos y
-evaluar, frente a su presentación sin procesar, el efecto de ese procesamiento sobre la calidad de la información en
-La Paz y El Alto.
+evaluar su efecto sobre la calidad de la información mediante la comparación de los reportes procesados con su
+presentación sin procesar en las ciudades de La Paz y El Alto.
 
 **Específicos.**
 
