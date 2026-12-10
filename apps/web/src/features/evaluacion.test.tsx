@@ -50,7 +50,16 @@ function api(rol: 'CIUDADANO' | 'MODERADOR', rutas: Record<string, () => Respons
       });
     }
     const ruta = Object.keys(rutas).find((r) => new URL(solicitud.url).pathname.endsWith(r));
-    return ruta ? rutas[ruta]!() : json({ instantaneas: [], sesiones: [], verificaciones: [] });
+    return ruta
+      ? rutas[ruta]!()
+      : json({
+          instantaneas: [],
+          avisos: [],
+          sesiones: [],
+          verificaciones: [],
+          envios: [],
+          etiquetas: [],
+        });
   });
   vi.stubGlobal('fetch', pedir);
   return pedir;
@@ -65,6 +74,7 @@ beforeEach(() => {
   globalThis.indexedDB = new IDBFactory();
   reiniciarAlmacen();
   pedidos.length = 0;
+  localStorage.clear();
   useEstado.setState({ aviso: null, ventana: null });
 });
 
@@ -106,10 +116,14 @@ describe('pantalla de evaluación (HU-14)', () => {
         }),
     });
     const { container } = montar(<PantallaDeEvaluacion />);
+    fireEvent.click(await screen.findByLabelText('Congelar'));
 
-    expect(await screen.findByText('3 en la vista procesada · 7 en la base')).toBeTruthy();
+    expect(await screen.findByText('3 puntos')).toBeTruthy();
+    expect(screen.getByText('7 puntos')).toBeTruthy();
     expect(screen.getByText('Falta congelar E2.')).toBeTruthy();
-    expect(screen.getByText('Sin clave todavía.')).toBeTruthy();
+    expect(screen.getByText('Sin fijar')).toBeTruthy();
+    // E1 ya está congelada: el formulario propone el escenario que falta.
+    expect((screen.getByLabelText('Nombre') as HTMLInputElement).value).toBe('E2');
     fireEvent.change(screen.getByLabelText('Centro de la zona (latitud, longitud)'), {
       target: { value: '-16.5, -68.15' },
     });
@@ -118,7 +132,7 @@ describe('pantalla de evaluación (HU-14)', () => {
     await waitFor(() => expect(pedidoDe('POST') !== undefined).toBe(true));
     const cuerpo = await pedidoDe('POST')!.json();
     expect(cuerpo).toMatchObject({
-      nombre: 'E1',
+      nombre: 'E2',
       bbox: bboxDe(cajaAlrededor({ latitud: -16.5, longitud: -68.15 }, 1000)),
     });
     expect(Number.isNaN(Date.parse(cuerpo.instante))).toBe(false);
@@ -128,7 +142,7 @@ describe('pantalla de evaluación (HU-14)', () => {
   it('HU-14: abre la sesión con un código anónimo y su secuencia', async () => {
     api('MODERADOR', { '/v1/evaluacion/sesiones': () => json({ sesiones: [] }) });
     const { container } = montar(<PantallaDeEvaluacion />);
-    fireEvent.click(await screen.findByLabelText('Tarea'));
+    fireEvent.click(await screen.findByLabelText('Sesiones'));
 
     const abrir = screen.getByRole('button', { name: 'Abrir sesión' }) as HTMLButtonElement;
     fireEvent.change(screen.getByLabelText(/Código del participante/), {
@@ -149,7 +163,7 @@ describe('pantalla de evaluación (HU-14)', () => {
   it('HU-14: una secuencia elegida a mano se envía tal cual', async () => {
     api('MODERADOR', { '/v1/evaluacion/sesiones': () => json({ sesiones: [] }) });
     montar(<PantallaDeEvaluacion />);
-    fireEvent.click(await screen.findByLabelText('Tarea'));
+    fireEvent.click(await screen.findByLabelText('Sesiones'));
 
     fireEvent.change(screen.getByLabelText(/Código del participante/), {
       target: { value: 'P08' },
@@ -205,6 +219,7 @@ describe('pantalla de evaluación (HU-14)', () => {
       [`/v1/evaluacion/instantaneas/${ID}/clave`]: () => json({}),
     });
     const { container } = montar(<PantallaDeEvaluacion />);
+    fireEvent.click(await screen.findByLabelText('Congelar'));
 
     fireEvent.click(await screen.findByRole('button', { name: 'Fijar clave' }));
     // Solo el incidente del consenso dentro de la zona: el envío e2 está fuera.
@@ -268,6 +283,10 @@ describe('pantalla de evaluación (HU-14)', () => {
     fireEvent.click(await screen.findByLabelText('Verificar'));
     fireEvent.click(screen.getByRole('button', { name: 'Sortear alertas de esos días' }));
 
+    // Sin respuesta por defecto: hasta elegir qué fue no se puede guardar.
+    expect(await screen.findByText(/0 de 1 verificados/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Guardar' })).toBeNull();
+    fireEvent.click(screen.getByLabelText('Real'));
     fireEvent.change(await screen.findByLabelText(/Cuándo dejó de ser cierto/), {
       target: { value: '2026-11-20T15:30' },
     });
@@ -329,7 +348,7 @@ describe('recorrido de una sesión (HU-14)', () => {
       },
     });
     montar(<PantallaDeEvaluacion />);
-    fireEvent.click(await screen.findByLabelText('Tarea'));
+    fireEvent.click(await screen.findByLabelText('Sesiones'));
 
     fireEvent.click(await screen.findByRole('button', { name: 'Empezar tarea 1' }));
     expect(await screen.findByText('Tarea 1 de 2')).toBeTruthy();
@@ -375,6 +394,166 @@ describe('tarea en pantalla (HU-14)', () => {
 
     expect(alTerminar).toHaveBeenCalledWith([]);
     expect(screen.queryByRole('button', { name: 'Centrar en mi ubicación' })).toBeNull();
+  });
+});
+
+describe('ayudas de la pantalla de evaluación (HU-14)', () => {
+  const envio = (idEnvio: string, hora: string) => ({
+    idEnvio,
+    codigoCategoria: 'bloqueo',
+    publicLocation: { latitud: -16.5, longitud: -68.15 },
+    recibidoEn: `2026-11-20T${hora}:00:00.000Z`,
+  });
+  const etiquetado = () =>
+    json({
+      envios: [envio('e1', '14'), envio('e2', '15')],
+      etiquetas: [
+        { evaluador: 'A', idEnvio: 'e1', grupo: '1' },
+        { evaluador: 'B', idEnvio: 'e1', grupo: '2' },
+      ],
+    });
+
+  it('HU-14: Enter pasa al envío siguiente y cambiar de evaluador no pierde lo que falta guardar', async () => {
+    api('MODERADOR', {
+      '/v1/evaluacion/etiquetado': etiquetado,
+      '/v1/evaluacion/etiquetado/': etiquetado,
+    });
+    montar(<PantallaDeEvaluacion />);
+
+    const grupos = await screen.findAllByLabelText(/Grupo del envío/);
+    expect(screen.getByText('2 envíos · 1 sin grupo')).toBeTruthy();
+    fireEvent.keyDown(grupos[0]!, { key: 'Enter' });
+    expect(document.activeElement).toBe(grupos[1]);
+    fireEvent.change(grupos[1]!, { target: { value: '1' } });
+    expect(screen.getByText('1 cambio sin guardar')).toBeTruthy();
+    // Con algo pendiente, cerrar la pestaña pide confirmación al navegador.
+    const salir = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(salir);
+    expect(salir.defaultPrevented).toBe(true);
+
+    fireEvent.click(screen.getByLabelText('Evaluador B'));
+    expect(screen.getByRole('alert').textContent).toMatch(/1 cambio de Evaluador A sin guardar/);
+    fireEvent.click(screen.getByRole('button', { name: 'Seguir aquí' }));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect((screen.getByLabelText('Evaluador A') as HTMLInputElement).checked).toBe(true);
+
+    fireEvent.click(screen.getByLabelText('Evaluador B'));
+    fireEvent.click(screen.getByRole('button', { name: 'Descartar' }));
+    expect((screen.getByLabelText('Evaluador B') as HTMLInputElement).checked).toBe(true);
+    expect(await screen.findByText('Todo guardado')).toBeTruthy();
+
+    fireEvent.change((await screen.findAllByLabelText(/Grupo del envío/))[1]!, {
+      target: { value: '5' },
+    });
+    fireEvent.click(screen.getByLabelText('Consenso'));
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar y cambiar' }));
+
+    await waitFor(() => expect(pedidoDe('PUT') !== undefined).toBe(true));
+    expect(await pedidoDe('PUT')!.json()).toEqual({
+      evaluador: 'B',
+      asignaciones: [{ idEnvio: 'e2', grupo: '5' }],
+    });
+    // En el consenso se ve lo que puso cada evaluador.
+    expect(await screen.findByText('A: 1 · B: 2')).toBeTruthy();
+  });
+
+  it('HU-14: el acuerdo dice si el kappa alcanza el mínimo y cuántos desacuerdos quedan', async () => {
+    api('MODERADOR', {
+      '/v1/evaluacion/etiquetado': etiquetado,
+      '/v1/evaluacion/acuerdo': () =>
+        json({
+          kappa: 0.5,
+          kappaMinimo: 0.6,
+          paresEvaluados: 30,
+          paresCandidatos: 36,
+          desacuerdos: [{}],
+        }),
+    });
+    montar(<PantallaDeEvaluacion />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Medir acuerdo entre A y B' }));
+
+    expect(await screen.findByText(/no alcanza el mínimo de 0,60/)).toBeTruthy();
+    expect(screen.getByText(/Kappa 0,50/)).toBeTruthy();
+    expect(screen.getByText(/1 desacuerdo para resolver en Consenso/)).toBeTruthy();
+  });
+
+  it('HU-14: el avance lleva a su herramienta y las sesiones avisan si falta la clave', async () => {
+    api('MODERADOR', {
+      '/v1/evaluacion/instantaneas': () =>
+        json({
+          instantaneas: [
+            {
+              id: ID,
+              nombre: 'E1',
+              instante: '2026-11-20T16:00:00.000Z',
+              caja: cajaAlrededor({ latitud: -16.5, longitud: -68.15 }, 500),
+              creadaEn: '2026-11-21T12:00:00.000Z',
+              puntosProcesada: 1,
+              puntosBase: 2,
+              clave: [],
+            },
+          ],
+          avisos: [],
+        }),
+    });
+    montar(<PantallaDeEvaluacion />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /Participantes completos/ }));
+    expect((screen.getByLabelText('Sesiones') as HTMLInputElement).checked).toBe(true);
+    expect(await screen.findByText(/fijar la clave de E1 y E2/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Ir a Congelar' }));
+    expect((screen.getByLabelText('Congelar') as HTMLInputElement).checked).toBe(true);
+
+    // Sin etiquetado en la zona, la clave lleva a etiquetar primero.
+    fireEvent.click(screen.getByRole('button', { name: 'Fijar clave' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ir a Etiquetar' }));
+    expect((screen.getByLabelText('Etiquetar') as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('HU-14: el centro mal escrito explica el formato y lo verificado se resume en una línea', async () => {
+    api('MODERADOR', {
+      '/v1/evaluacion/verificaciones': () =>
+        json({
+          verificaciones: [
+            {
+              idReporte: ID,
+              resultado: 'REAL',
+              fuente: 'CAMPO',
+              finEn: null,
+              detalleFuente: 'Visita',
+              registradaEn: '2026-11-21T12:00:00.000Z',
+            },
+          ],
+        }),
+      '/v1/evaluacion/verificacion/sorteo': () =>
+        json({
+          confirmados: [
+            {
+              idReporte: ID,
+              codigoCategoria: 'robo',
+              publicLocation: { latitud: -16.5, longitud: -68.15 },
+              creadoEn: '2026-11-20T16:00:00.000Z',
+              confirmado: true,
+            },
+          ],
+          noConfirmados: [],
+        }),
+    });
+    montar(<PantallaDeEvaluacion />);
+
+    fireEvent.click(await screen.findByLabelText('Congelar'));
+    fireEvent.change(screen.getByLabelText('Centro de la zona (latitud, longitud)'), {
+      target: { value: 'en la plaza' },
+    });
+    expect(screen.getByText(/dos números separados por una coma/)).toBeTruthy();
+
+    fireEvent.click(screen.getByLabelText('Verificar'));
+    fireEvent.click(screen.getByRole('button', { name: 'Sortear alertas de esos días' }));
+    expect(await screen.findByText('Real · en campo · Visita')).toBeTruthy();
+    expect(screen.getByText('El sorteo no encontró ninguno en esos días.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cambiar' }));
+    expect((screen.getByLabelText('Real') as HTMLInputElement).checked).toBe(true);
   });
 });
 

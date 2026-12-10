@@ -80,7 +80,14 @@ async function apiDeModerador(pagina: Page): Promise<{ cierre: () => unknown }> 
       terminada = true;
       return json(route, { ...tarea(1, true), marcas: (cierre as { marcas: unknown[] }).marcas });
     }
-    return json(route, { instantaneas: [], avisos: [], sesiones: [], verificaciones: [] });
+    return json(route, {
+      instantaneas: [],
+      avisos: [],
+      sesiones: [],
+      verificaciones: [],
+      envios: [],
+      etiquetas: [],
+    });
   });
   return { cierre: () => cierre };
 }
@@ -90,7 +97,7 @@ test('HU-14: la tarea cronometrada marca y desmarca estaciones en el mapa y entr
 }) => {
   const api = await apiDeModerador(page);
   await page.goto('/evaluacion');
-  await page.getByRole('radio', { name: 'Tarea' }).check();
+  await page.getByRole('radio', { name: 'Sesiones' }).check();
   await page.getByRole('button', { name: 'Empezar tarea 1' }).click();
 
   await expect(page.getByText('Tarea 1 de 2')).toBeVisible();
@@ -107,7 +114,7 @@ test('HU-14: la tarea cronometrada marca y desmarca estaciones en el mapa y entr
   await expect(page.getByText('1 marcado')).toBeVisible();
   await page.getByRole('button', { name: 'Terminar' }).click();
 
-  await expect(page.getByText('Tarea 1: terminada')).toBeVisible();
+  await expect(page.getByText(/Tarea 1: terminada/)).toBeVisible();
   const { marcas } = api.cierre() as { marcas: { idPunto: string; msDesdeInicio: number }[] };
   expect(marcas).toHaveLength(1);
   expect(PUNTOS.map((p) => p.idPunto)).toContain(marcas[0]!.idPunto);

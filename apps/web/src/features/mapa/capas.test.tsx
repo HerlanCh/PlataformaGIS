@@ -1,5 +1,6 @@
 import { act, render, waitFor } from '@testing-library/react';
 import L from 'leaflet';
+import { StrictMode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { CENTRO_LA_PAZ } from '../../domain/geo.js';
 import { useEstado } from '../../estado.js';
@@ -203,6 +204,26 @@ describe('marcadores del mapa', () => {
     // Las instantáneas de la evaluación son de otro instante: su vigencia no se mide con el reloj.
     const evaluacion: ModoDeEvaluacion = { caja: AREA, alTocar: vi.fn() };
     expect(claseDe(montarConGrupo([viejo], evaluacion).marcadores[0]!)).toBe('marcador');
+  });
+
+  it('HU-14: con StrictMode (montaje doble) el mapa vuelto a crear dibuja los reportes dados desde el inicio', () => {
+    const crear = vi.spyOn(L, 'markerClusterGroup');
+    const evaluacion: ModoDeEvaluacion = { caja: AREA, alTocar: vi.fn() };
+    render(
+      <StrictMode>
+        <Mapa
+          reportes={[reporte('a'), reporte('b')]}
+          calor={SIN_CALOR}
+          zonas={[]}
+          evaluacion={evaluacion}
+        />
+      </StrictMode>,
+    );
+    // El primer mapa se desmonta; el que queda es el último grupo creado.
+    const grupo = crear.mock.results.at(-1)!.value as L.MarkerClusterGroup;
+    crear.mockRestore();
+
+    expect(grupo.getLayers()).toHaveLength(2);
   });
 });
 
