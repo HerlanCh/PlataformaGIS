@@ -219,6 +219,7 @@ export function useMarcadores(
   const evaluacionRef = useRef(evaluacion);
   evaluacionRef.current = evaluacion;
   const dibujados = useRef(new Map<string, Dibujado>());
+  const grupoDibujado = useRef<L.MarkerClusterGroup | null>(null);
   const cargado = useRef(false);
 
   const contexto = (): Contexto => {
@@ -248,6 +249,12 @@ export function useMarcadores(
   useEffect(() => {
     const grupo = grupoRef.current;
     if (!grupo) return;
+    // Lo dibujado es de un grupo: si el mapa se volvió a crear (StrictMode lo monta dos veces), el
+    // grupo nuevo está vacío y hay que dibujarlo todo otra vez.
+    if (grupoDibujado.current !== grupo) {
+      dibujados.current.clear();
+      grupoDibujado.current = grupo;
+    }
     sincronizar(grupo, dibujados.current, reportes, contexto());
     // La primera ventana con reportes es la carga inicial: lo que llegue después, llega en vivo.
     if (reportes.length > 0) cargado.current = true;
