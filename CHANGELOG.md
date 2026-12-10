@@ -1,3 +1,15 @@
+# [2.27.0](https://github.com/HerlanCh/PlataformaGIS/compare/v2.26.0...v2.27.0) (2026-12-10)
+
+
+### Bug Fixes
+
+* **web:** el mapa vuelto a crear dibuja los reportes que ya tenía ([0e892f7](https://github.com/HerlanCh/PlataformaGIS/commit/0e892f7322bfd49eb52f73cdeb867d8c5774cfe5))
+
+
+### Features
+
+* **web:** evaluación en el orden del protocolo, con avance y sin pérdidas ([1e2dcc7](https://github.com/HerlanCh/PlataformaGIS/commit/1e2dcc7af75331c43ec41e206ee73f0043d4e5ac))
+
 # [2.26.0](https://github.com/HerlanCh/PlataformaGIS/compare/v2.25.0...v2.26.0) (2026-12-06)
 
 
