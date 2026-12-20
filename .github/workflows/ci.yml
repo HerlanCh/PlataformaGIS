@@ -82,4 +82,4 @@ jobs:
       - name: SonarCloud
         # Se omite en PR de forks y de Dependabot, que no reciben el secreto.
         if: env.SONAR_TOKEN != ''
-        uses: SonarSource/sonarqube-scan-action@v8
+        uses: SonarSource/sonarqube-scan-action@v9
